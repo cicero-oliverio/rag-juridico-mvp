@@ -259,7 +259,19 @@ def executar_fluxo_juridico(relato: str, area_manual: str, modo: str, tipo_peca:
         for art in artigos_unicos
     ])
 
-    if modo == "Parecer de Enquadramento":
+    if modo == "Auditoria de Contrato (Riscos e Cláusulas)":
+        prompt_final = (
+            f"Você é um advogado especialista em Direito Contratual e Análise de Riscos.\n"
+            f"Analise o contrato e o contexto informados abaixo, fundamentando cada apontamento EXCLUSIVAMENTE nos artigos fornecidos em ARTIGOS RECUPERADOS.\n\n"
+            f"CONTEXTO / CONTRATO:\n{relato}\n\n"
+            f"ARTIGOS RECUPERADOS DA BASE LEGAL:\n{contexto_leis}\n\n"
+            f"Estruture sua auditoria nos seguintes tópicos:\n"
+            f"1. **Resumo Executivo do Contrato** (Objeto, Partes, Prazos e Valores)\n"
+            f"2. **Mapeamento de Riscos e Cláusulas Abusivas / Nulas** (Cite a cláusula específica, o artigo de lei aplicável e o motivo jurídico)\n"
+            f"3. **Omissões Críticas** (O que faltou prever para proteger o cliente)\n"
+            f"4. **Sugestões Práticas de Alteração / Contraproposta** (Redação sugerida para ajustar as cláusulas problemáticas)"
+        )
+    elif modo == "Parecer de Enquadramento":
         prompt_final = (
             f"Você é um especialista em enquadramento legal no Direito Brasileiro.\n"
             f"Baseie-se EXCLUSIVAMENTE nos artigos recuperados abaixo. Não invente artigos.\n\n"

@@ -7,6 +7,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from dotenv import load_dotenv
 from agente import executar_fluxo_juridico, gerar_docx, obter_estatisticas_base
+from leitor_documentos import processar_arquivo_enviado
 
 load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 
@@ -240,7 +241,7 @@ with st.sidebar:
     )
     modo_operacao = st.radio(
         "Modo de Saída:",
-        ["Minuta de Petição Completa", "Parecer de Enquadramento"]
+        ["Minuta de Petição Completa", "Auditoria de Contrato (Riscos e Cláusulas)", "Parecer de Enquadramento"]
     )
     area_opcao = st.selectbox(
         "Vara / Área do Direito:",
@@ -291,6 +292,21 @@ if ex3.button("👨‍👧 Família", use_container_width=True):
 if ex4.button("🚨 Criminal", use_container_width=True):
     st.session_state["relato_input"] = CASOS_EXEMPLO["criminal"]
     st.rerun()
+
+arquivo_anexo = st.file_uploader(
+    "📎 Anexar Contrato ou Documento (Opcional — PDF, Word .docx ou Imagem):",
+    type=["pdf", "docx", "png", "jpg", "jpeg", "webp"]
+)
+if arquivo_anexo is not None:
+    if st.button("📄 Extrair Texto do Documento Anexado", use_container_width=True):
+        with st.spinner(f"Lendo e transcrevendo {arquivo_anexo.name}..."):
+            try:
+                texto_extraido = processar_arquivo_enviado(arquivo_anexo)
+                st.session_state["relato_input"] = texto_extraido
+                st.success(f"Texto extraído com sucesso ({len(texto_extraido)} caracteres)! Revise abaixo e clique em Gerar.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Erro ao ler arquivo: {e}")
 
 relato = st.text_area(
     "Narrativa fática do caso (datas, valores, partes e pedido):",
