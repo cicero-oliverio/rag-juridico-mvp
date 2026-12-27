@@ -212,3 +212,15 @@ def executar_fluxo_juridico(relato: str, area_manual: str, modo: str, tipo_peca:
     )
 
     return plano, artigos_unicos, (resp_final.text or "Erro ao gerar resposta.")
+
+def obter_estatisticas_base() -> dict:
+    try:
+        supabase, _ = obter_clientes()
+        res_total = supabase.table("artigos_lei").select("id", count="exact").limit(1).execute()
+        total_artigos = res_total.count or 0
+
+        res_leis = supabase.table("artigos_lei").select("diploma").limit(2000).execute()
+        diplomas = sorted({row["diploma"] for row in (res_leis.data or []) if row.get("diploma")})
+        return {"total_artigos": total_artigos, "diplomas": diplomas}
+    except Exception:
+        return {"total_artigos": 0, "diplomas": []}
