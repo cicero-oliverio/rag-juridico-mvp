@@ -115,7 +115,8 @@ def renderizar_resultado(registro: dict, prefixo: str):
                 st.write(art.get("texto_oficial", ""))
 
 with st.sidebar:
-    st.markdown("### ⚖️ LexRAG Workspace")
+    st.markdown("### ⚖️ LexRAG")
+    st.caption("Workspace de inteligência jurídica")
     OPCOES = ["Visão Geral", "Redação de Petições", "Análise de Contratos", "Pesquisa Jurídica", "Acervo Legislativo"]
     ICONES = ["grid-1x2", "pen", "file-earmark-check", "search", "book"]
 
@@ -145,46 +146,45 @@ pagina = OPCOES[st.session_state["menu_idx"]]
 
 if pagina == "Visão Geral":
     st.markdown("""
-    <div class="page-header">
-        <div class="page-breadcrumb">Dashboard • Visão Geral</div>
-        <h1 class="page-title">Workspace Jurídico</h1>
-        <div class="page-subtitle">Acompanhe sua base legislativa indexada e inicie um fluxo de trabalho especializado.</div>
+    <div class="dashboard-hero">
+        <div class="dashboard-eyebrow">LexRAG · Workspace jurídico</div>
+        <h1 class="dashboard-title">Inteligência jurídica, em um só lugar.</h1>
+        <p class="dashboard-copy">Acompanhe sua base legislativa e escolha um fluxo para pesquisar, redigir ou revisar documentos com mais clareza e agilidade.</p>
     </div>
     """, unsafe_allow_html=True)
 
     k1, k2, k3 = st.columns(3)
-    k1.markdown(f'<div class="metric-box"><div class="metric-title">📚 ARTIGOS INDEXADOS</div><div class="metric-value">{stats["total_artigos"]}</div><div class="metric-foot">● Sincronizado com Supabase</div></div>', unsafe_allow_html=True)
-    k2.markdown(f'<div class="metric-box"><div class="metric-title">🏛️ DIPLOMAS ATIVOS</div><div class="metric-value">{len(stats["diplomas"])} leis</div><div class="metric-foot">● Busca Híbrida RRF + Lexical</div></div>', unsafe_allow_html=True)
-    k3.markdown(f'<div class="metric-box"><div class="metric-title">🗂️ DOCUMENTOS NA SESSÃO</div><div class="metric-value">{len(st.session_state["historico"])}</div><div class="metric-foot">● Exportação Word (.docx) pronta</div></div>', unsafe_allow_html=True)
+    k1.markdown(f'<div class="metric-box"><div class="metric-title">📚 &nbsp; ARTIGOS INDEXADOS</div><div class="metric-value">{stats["total_artigos"]}</div><div class="metric-foot">Base legislativa disponível</div></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="metric-box"><div class="metric-title">🏛️ &nbsp; DIPLOMAS ATIVOS</div><div class="metric-value">{len(stats["diplomas"])} leis</div><div class="metric-foot">Busca híbrida RRF + lexical</div></div>', unsafe_allow_html=True)
+    k3.markdown(f'<div class="metric-box"><div class="metric-title">🗂️ &nbsp; DOCUMENTOS NA SESSÃO</div><div class="metric-value">{len(st.session_state["historico"])}</div><div class="metric-foot">Exportação Word disponível</div></div>', unsafe_allow_html=True)
 
     st.write("")
-    st.markdown("#### Fluxos de Trabalho")
+    st.markdown("### Como posso ajudar?")
+    st.caption("Escolha uma ferramenta para começar. Seus documentos gerados ficam disponíveis no histórico desta sessão.")
     m1, m2, m3 = st.columns(3)
     with m1:
         with st.container(border=True):
-            st.markdown("##### ✍️ Redação de Petições")
-            st.caption("Crie iniciais, contestações e requerimentos com Silogismo Jurídico estruturado e download em Word.")
+            st.markdown('<div class="workflow-icon">✍️</div><div class="workflow-title">Redação de petições</div><p class="workflow-copy">Redija petições e requerimentos com apoio da legislação e exporte em Word.</p>', unsafe_allow_html=True)
             if st.button("Iniciar Petição →", key="btn_go_1", type="primary", use_container_width=True):
                 st.session_state["menu_idx"] = 1
                 st.rerun()
     with m2:
         with st.container(border=True):
-            st.markdown("##### 📑 Análise de Contratos")
-            st.caption("Envie arquivos PDF, Word (.docx) ou fotos para auditar cláusulas abusivas e riscos contratuais.")
+            st.markdown('<div class="workflow-icon">📑</div><div class="workflow-title">Análise de contratos</div><p class="workflow-copy">Revise contratos para identificar cláusulas, omissões e riscos jurídicos.</p>', unsafe_allow_html=True)
             if st.button("Auditar Documento →", key="btn_go_2", type="primary", use_container_width=True):
                 st.session_state["menu_idx"] = 2
                 st.rerun()
     with m3:
         with st.container(border=True):
-            st.markdown("##### 🔍 Pesquisa Jurídica")
-            st.caption("Consulte rapidamente quais artigos da legislação fundamentam um caso concreto.")
+            st.markdown('<div class="workflow-icon">🔍</div><div class="workflow-title">Pesquisa jurídica</div><p class="workflow-copy">Encontre artigos de lei aplicáveis à situação que você descreveu.</p>', unsafe_allow_html=True)
             if st.button("Pesquisar Base →", key="btn_go_3", type="primary", use_container_width=True):
                 st.session_state["menu_idx"] = 3
                 st.rerun()
 
     if st.session_state["historico"]:
         st.write("")
-        st.markdown("#### Atividade Recente")
+        st.markdown("### Atividade recente")
+        st.caption("Documentos criados nesta sessão.")
         for idx, item in enumerate(st.session_state["historico"]):
             with st.expander(f"[{item['horario']}] {item['titulo']} — {item['relato'][:85]}..."):
                 st.markdown(item["texto"])
