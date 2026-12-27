@@ -195,16 +195,17 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
             time.sleep(13)  # Mantém abaixo de 100 req/min no Free Tier
         except Exception as e:
             erro_str = str(e)
-            if "PerDay" in erro_str or "requests per day" in erro_str.lower():
+            print(f"   [Detalhe do erro]: {erro_str[:220]}")
+            if "429" in erro_str or "RESOURCE_EXHAUSTED" in erro_str:
                 if indice_chave + 1 < len(chaves_gemini):
                     indice_chave += 1
                     ai_client = genai.Client(api_key=chaves_gemini[indice_chave])
-                    print(f"\n[Trocando Chave] Cota da chave {indice_chave} atingida. Alternando para GEMINI_API_KEY_{indice_chave + 1}...")
+                    print(f"\n[Trocando Chave] Alternando para GEMINI_API_KEY_{indice_chave + 1}...")
                     continue
-                print("\n[Cota Diária Atingida] Limite das chaves alcançado. Progresso salvo no Supabase!")
-                sys.exit(0)
-            
-            print(f"   [Aviso] Limite por minuto ou rede no lote {i}. Aguardando 60s para retomar...")
+                if "PerDay" in erro_str or "requests per day" in erro_str.lower():
+                    print("\n[Cota Diária Atingida] Todas as chaves atingiram o limite diário. Progresso salvo no Supabase!")
+                    sys.exit(0)
+            print(f"   [Aviso] Aguardando 60s para retomar lote {i}...")
             time.sleep(60)
 
 if __name__ == "__main__":
