@@ -1,5 +1,11 @@
+import os
+import hmac
 import streamlit as st
+from dotenv import load_dotenv
+from pathlib import Path
 from agente import executar_fluxo_juridico, gerar_docx
+
+load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 
 st.set_page_config(
     page_title="Agente Jurídico RAG - Petições e Enquadramento",
@@ -7,6 +13,35 @@ st.set_page_config(
     layout="wide"
 )
 
+def verificar_autenticacao() -> bool:
+    senha_correta = os.getenv("APP_PASSWORD")
+    if not senha_correta:
+        st.error("⚠️ Variável APP_PASSWORD não configurada nos Secrets / .env.")
+        st.stop()
+
+    if st.session_state.get("autenticado"):
+        return True
+
+    st.title("🔒 Acesso Restrito — Agente Jurídico RAG")
+    st.caption("Digite a senha de acesso para utilizar o sistema.")
+
+    with st.form("form_login"):
+        senha_digitada = st.text_input("Senha de acesso:", type="password")
+        entrar = st.form_submit_button("Entrar", type="primary")
+
+    if entrar:
+        if hmac.compare_digest(senha_digitada, senha_correta):
+            st.session_state["autenticado"] = True
+            st.rerun()
+        else:
+            st.error("Senha incorreta.")
+
+    return False
+
+if not verificar_autenticacao():
+    st.stop()
+
+# --- APLICAÇÃO PRINCIPAL (SÓ CARREGA APÓS LOGIN) ---
 st.title("⚖️ Agente Jurídico RAG — Enquadramento e Petições")
 st.caption("Busca Híbrida Dupla (Material + Processual) com Silogismo Jurídico")
 
@@ -32,6 +67,11 @@ with st.sidebar:
     else:
         tipo_peca = "Parecer"
         polo_cliente = "Consulente"
+
+    st.divider()
+    if st.button("Sair / Bloquear Tela", use_container_width=True):
+        st.session_state["autenticado"] = False
+        st.rerun()
 
 relato = st.text_area(
     "Descreva detalhadamente os fatos do caso, datas, valores e o objetivo do cliente:",
