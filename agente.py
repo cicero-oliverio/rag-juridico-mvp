@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from openai import OpenAI
 from supabase import create_client, Client
 from docx import Document
 from docx.shared import Pt
@@ -19,39 +20,124 @@ class PlanejamentoJuridico(BaseModel):
         description="Áreas aplicáveis dentre: 'Civel', 'Criminal', 'Familia', 'Previdenciario', 'Trabalhista'"
     )
     juizo_competente: str = Field(
-        description="Sugestão de endereçamento forense (ex: Vara Cível, Juizado Especial Cível, Vara de Família)."
+        description="Sugestão de endereçamento forense (ex: Vara Cível, Juizado Especial Cível)."
     )
     resumo_tecnico: str = Field(
         description="Síntese técnica e cronológica dos fatos relevantes."
     )
     query_material: str = Field(
-        description="Termos técnicos jurídicos para buscar artigos de DIREITO MATERIAL (mérito da causa)."
+        description="Palavras-chave jurídicas essenciais para buscar artigos de DIREITO MATERIAL."
     )
     query_processual: str = Field(
-        description="Termos técnicos jurídicos para buscar artigos de DIREITO PROCESSUAL (rito, liminar, provas)."
+        description="Palavras-chave jurídicas essenciais para buscar artigos de DIREITO PROCESSUAL."
     )
 
-def obter_clientes():
+def obter_supabase() -> Client:
     url = os.getenv("SUPABASE_URL")
     key = os.getenv("SUPABASE_KEY")
-    g_key = os.getenv("GEMINI_API_KEY")
-    if not url or not key or not g_key:
-        raise ValueError("Credenciais ausentes no .env (SUPABASE_URL, SUPABASE_KEY ou GEMINI_API_KEY).")
-    return create_client(url, key), genai.Client(api_key=g_key)
+    if not url or not key:
+        raise ValueError("SUPABASE_URL ou SUPABASE_KEY ausentes.")
+    return create_client(url, key)
 
 def extrair_json(texto: str):
     if not texto or not texto.strip():
-        return []
+        return {}
     limpo = texto.strip()
     if limpo.startswith("```"):
         limpo = re.sub(r"^```(?:json)?\s*|\s*```$", "", limpo, flags=re.IGNORECASE)
     try:
         return json.loads(limpo)
     except json.JSONDecodeError:
-        return []
+        return {}
 
-def buscar_artigos(supabase: Client, ai_client: genai.Client, query_texto: str, areas: list[str], limite: int = 8) -> list[dict]:
+def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: bool = False, temperatura: float = 0.2) -> tuple[str, str]:
+    ordem_provedores = ["Gemini", "Groq", "NVIDIA NIM", "OpenRouter"]
+    if provedor_preferido in ordem_provedores:
+        ordem_provedores.remove(provedor_preferido)
+        ordem_provedores.insert(0, provedor_preferido)
+
+    erros = []
+
+    for prov in ordem_provedores:
+        try:
+            if prov == "Gemini":
+                api_key = os.getenv("GEMINI_API_KEY")
+                if not api_key:
+                    continue
+                client = genai.Client(api_key=api_key)
+                cfg = types.GenerateContentConfig(temperature=temperatura)
+                if exigir_json:
+                    cfg.response_mime_type = "application/json"
+                    cfg.response_schema = PlanejamentoJuridico
+                resp = client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=prompt,
+                    config=cfg
+                )
+                if resp.text:
+                    return resp.text, "Google Gemini (3.5 Flash-Lite)"
+
+            elif prov == "Groq":
+                api_key = os.getenv("GROQ_API_KEY")
+                if not api_key:
+                    continue
+                client = OpenAI(api_key=api_key, base_url="https://groq.com")
+                modelo = "llama-3.1-8b-instant" if exigir_json else "llama-3.3-70b-versatile"
+                kwargs = {
+                    "model": modelo,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": temperatura
+                }
+                if exigir_json:
+                    kwargs["response_format"] = {"type": "json_object"}
+                resp = client.chat.completions.create(**kwargs)
+                texto = resp.choices[0].message.content
+                if texto:
+                    return texto, f"Groq ({modelo})"
+
+            elif prov == "NVIDIA NIM":
+                api_key = os.getenv("NVIDIA_API_KEY")
+                if not api_key:
+                    continue
+                client = OpenAI(api_key=api_key, base_url="https://nvidia.com")
+                modelo = "meta/llama-3.3-70b-instruct"
+                resp = client.chat.completions.create(
+                    model=modelo,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=temperatura,
+                    max_tokens=4096
+                )
+                texto = resp.choices[0].message.content
+                if texto:
+                    return texto, f"NVIDIA NIM ({modelo})"
+
+            elif prov == "OpenRouter":
+                api_key = os.getenv("OPENROUTER_API_KEY")
+                if not api_key:
+                    continue
+                client = OpenAI(api_key=api_key, base_url="https://openrouter.ai")
+                modelo = "meta-llama/llama-3.3-70b-instruct:free"
+                resp = client.chat.completions.create(
+                    model=modelo,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=temperatura
+                )
+                texto = resp.choices[0].message.content
+                if texto:
+                    return texto, f"OpenRouter ({modelo})"
+
+        except Exception as e:
+            erros.append(f"{prov}: {str(e)[:120]}")
+            continue
+
+    raise RuntimeError(f"Todos os provedores falharam ou estão sem chave. Detalhes: {' | '.join(erros)}")
+
+def buscar_artigos(supabase: Client, query_texto: str, areas: list[str], limite: int = 8) -> list[dict]:
     try:
+        g_key = os.getenv("GEMINI_API_KEY")
+        if not g_key:
+            raise ValueError("Sem chave Gemini para embedding")
+        ai_client = genai.Client(api_key=g_key)
         emb_resp = ai_client.models.embed_content(
             model="gemini-embedding-001",
             contents=query_texto,
@@ -116,42 +202,34 @@ def gerar_docx(texto_markdown: str) -> io.BytesIO:
     buffer.seek(0)
     return buffer
 
-def executar_fluxo_juridico(relato: str, area_manual: str, modo: str, tipo_peca: str, polo: str):
-    supabase, ai_client = obter_clientes()
+def executar_fluxo_juridico(relato: str, area_manual: str, modo: str, tipo_peca: str, polo: str, provedor_ia: str = "Automático (Fallback Inteligente)"):
+    supabase = obter_supabase()
+    pref = "Gemini" if provedor_ia.startswith("Automático") else provedor_ia
 
     prompt_triagem = (
-        f"Analise o caso concreto abaixo e estruture a pesquisa jurídica.\n"
-        f"Área informada: {area_manual}\n"
-        f"Tipo de peça: {tipo_peca}\n"
-        f"Polo do cliente: {polo}\n\n"
-        f"Relato do caso:\n{relato}"
+        f"Analise o caso concreto abaixo e retorne APENAS um JSON válido com as chaves exatas: "
+        f"'areas' (lista contendo valores dentre: 'Civel', 'Criminal', 'Familia', 'Previdenciario', 'Trabalhista'), "
+        f"'juizo_competente' (string), 'resumo_tecnico' (string), 'query_material' (string com 4 palavras-chave), "
+        f"'query_processual' (string com 4 palavras-chave).\n\n"
+        f"Área informada: {area_manual}\nTipo de peça: {tipo_peca}\nPolo: {polo}\nRelato:\n{relato}"
     )
 
-    resp_triagem = ai_client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt_triagem,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=PlanejamentoJuridico,
-            temperature=0.1,
-        ),
-    )
+    texto_json, prov_triagem = chamar_llm_com_fallback(prompt_triagem, pref, exigir_json=True, temperatura=0.1)
+    plano = extrair_json(texto_json)
 
-    if getattr(resp_triagem, "parsed", None):
-        plano = resp_triagem.parsed.model_dump()
-    else:
+    if not isinstance(plano, dict) or "query_material" not in plano:
         plano = {
             "areas": ["Civel", "Criminal", "Familia", "Previdenciario", "Trabalhista"],
             "juizo_competente": "Juízo Competente",
             "resumo_tecnico": relato[:400],
-            "query_material": relato[:200],
-            "query_processual": "petição inicial requisitos tutela urgência provas"
+            "query_material": " ".join(relato.split()[:8]),
+            "query_processual": "petição inicial tutela urgência provas"
         }
 
     areas_filtro = plano["areas"] if area_manual == "Automática (IA detecta)" else [area_manual]
 
-    artigos_mat = buscar_artigos(supabase, ai_client, plano["query_material"], areas_filtro, limite=8)
-    artigos_proc = buscar_artigos(supabase, ai_client, plano["query_processual"], areas_filtro, limite=5)
+    artigos_mat = buscar_artigos(supabase, plano["query_material"], areas_filtro, limite=8)
+    artigos_proc = buscar_artigos(supabase, plano["query_processual"], areas_filtro, limite=5)
 
     vistos = set()
     artigos_unicos = []
@@ -162,7 +240,7 @@ def executar_fluxo_juridico(relato: str, area_manual: str, modo: str, tipo_peca:
             artigos_unicos.append(art)
 
     if not artigos_unicos:
-        return plano, [], "Nenhum artigo encontrado na base para esta área. Verifique se a ingestão já carregou as leis correspondentes."
+        return plano, [], "Nenhum artigo encontrado na base para esta área.", prov_triagem
 
     contexto_leis = "\n\n".join([
         f"[{art.get('diploma')} - Lei {art.get('numero_lei')} | {art.get('hierarquia')}]\n{art.get('texto_oficial')}"
@@ -173,26 +251,21 @@ def executar_fluxo_juridico(relato: str, area_manual: str, modo: str, tipo_peca:
         prompt_final = (
             f"Você é um especialista em enquadramento legal no Direito Brasileiro.\n"
             f"Baseie-se EXCLUSIVAMENTE nos artigos recuperados abaixo. Não invente artigos.\n\n"
-            f"RELATO: {relato}\n"
-            f"SÍNTESE TÉCNICA: {plano['resumo_tecnico']}\n"
+            f"RELATO: {relato}\nSÍNTESE TÉCNICA: {plano['resumo_tecnico']}\n"
             f"ARTIGOS RECUPERADOS:\n{contexto_leis}\n\n"
-            f"Estruture em:\n"
-            f"1. Enquadramento Fático e Competência\n"
-            f"2. Artigos Aplicáveis (Subsunção Fato-Norma)\n"
-            f"3. Riscos, Lacunas e Provas Necessárias"
+            f"Estruture em:\n1. Enquadramento Fático e Competência\n2. Artigos Aplicáveis (Subsunção Fato-Norma)\n3. Riscos, Lacunas e Provas Necessárias"
         )
     else:
         prompt_final = (
             f"Você é um advogado sênior redigindo uma minuta técnica de {tipo_peca} atuando pelo polo {polo}.\n"
             f"REGRAS RÍGIDAS DE EMBASAMENTO E RACIOCÍNIO LÓGICO:\n"
-            f"1. Utilize EXCLUSIVAMENTE os artigos fornecidos em ARTIGOS RECUPERADOS DA BASE LEGAL para fundamentar as teses. Se precisar mencionar um instituto processual cujo artigo não esteja no contexto, cite o instituto sem inventar números de artigos.\n"
+            f"1. Utilize EXCLUSIVAMENTE os artigos fornecidos em ARTIGOS RECUPERADOS DA BASE LEGAL para fundamentar as teses. Não invente números de artigos.\n"
             f"2. Em cada tópico de mérito, aplique explicitamente o Silogismo Jurídico:\n"
             f"   - Premissa Maior (Norma): Cite o diploma, o artigo exato e transcreva o trecho essencial.\n"
             f"   - Premissa Menor (Fato): Conecte diretamente com a conduta narrada no caso.\n"
             f"   - Conclusão Lógica: Demonstre a consequência jurídica inevitável.\n"
             f"3. Use linguagem forense culta e placeholders em colchetes [NOME COMPLETO], [CPF], [ENDEREÇO], [VALOR DA CAUSA].\n\n"
-            f"JUÍZO SUGERIDO: {plano['juizo_competente']}\n"
-            f"RELATO DO CASO:\n{relato}\n\n"
+            f"JUÍZO SUGERIDO: {plano['juizo_competente']}\nRELATO DO CASO:\n{relato}\n\n"
             f"ARTIGOS RECUPERADOS DA BASE LEGAL:\n{contexto_leis}\n\n"
             f"ESTRUTURA OBRIGATÓRIA DA PEÇA:\n"
             f"# {tipo_peca.upper()}\n"
@@ -205,20 +278,14 @@ def executar_fluxo_juridico(relato: str, area_manual: str, modo: str, tipo_peca:
             f"- Valor da Causa e Fechamento (Local/Data, Advogado/OAB)"
         )
 
-    resp_final = ai_client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt_final,
-        config=types.GenerateContentConfig(temperature=0.2)
-    )
-
-    return plano, artigos_unicos, (resp_final.text or "Erro ao gerar resposta.")
+    texto_final, prov_redacao = chamar_llm_com_fallback(prompt_final, pref, exigir_json=False, temperatura=0.2)
+    return plano, artigos_unicos, texto_final, prov_redacao
 
 def obter_estatisticas_base() -> dict:
     try:
-        supabase, _ = obter_clientes()
+        supabase = obter_supabase()
         res_total = supabase.table("artigos_lei").select("id", count="exact").limit(1).execute()
         total_artigos = res_total.count or 0
-
         res_leis = supabase.table("artigos_lei").select("diploma").limit(2000).execute()
         diplomas = sorted({row["diploma"] for row in (res_leis.data or []) if row.get("diploma")})
         return {"total_artigos": total_artigos, "diplomas": diplomas}
