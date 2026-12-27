@@ -315,3 +315,27 @@ def obter_estatisticas_base() -> dict:
         return {"total_artigos": total_artigos, "diplomas": diplomas}
     except Exception:
         return {"total_artigos": 0, "diplomas": []}
+
+def obter_detalhes_acervo() -> list[dict]:
+    try:
+        supabase = obter_supabase()
+        res = supabase.table("artigos_lei").select("diploma, numero_lei, areas").limit(5000).execute()
+        agrupado = {}
+        for row in (res.data or []):
+            chave = (row.get("diploma", "Desconhecido"), row.get("numero_lei", ""))
+            if chave not in agrupado:
+                agrupado[chave] = {
+                    "Diploma": chave[0],
+                    "Lei / Norma": chave[1],
+                    "Áreas": ", ".join(row.get("areas") or []),
+                    "Artigos Indexados": 0
+                }
+            agrupado[chave]["Artigos Indexados"] += 1
+        return sorted(agrupado.values(), key=lambda x: x["Artigos Indexados"], reverse=True)
+    except Exception:
+        return []
+
+def pesquisar_acervo_direto(termo: str, area: str = "Todas", limite: int = 15) -> list[dict]:
+    supabase = obter_supabase()
+    filtro = None if area == "Todas" else [area]
+    return buscar_artigos(supabase, termo, filtro, limite=limite)
