@@ -234,6 +234,10 @@ def botao_copiar_js(texto_para_copiar: str):
 
 with st.sidebar:
     st.markdown("### ⚙️ Configuração da Peça")
+    provedor_ia = st.selectbox(
+        "🤖 Motor de IA (Redação):",
+        ["Automático (Fallback Inteligente)", "Gemini", "Groq", "NVIDIA NIM", "OpenRouter"]
+    )
     modo_operacao = st.radio(
         "Modo de Saída:",
         ["Minuta de Petição Completa", "Parecer de Enquadramento"]
@@ -311,8 +315,8 @@ if gerar:
         with st.status("Processando raciocínio jurídico...", expanded=True) as status:
             st.write("1️⃣ Decompondo fatos e identificando institutos legais...")
             try:
-                plano, artigos, resultado_texto = executar_fluxo_juridico(
-                    relato, area_opcao, modo_operacao, tipo_peca, polo_cliente
+                plano, artigos, resultado_texto, motor_usado = executar_fluxo_juridico(
+                    relato, area_opcao, modo_operacao, tipo_peca, polo_cliente, provedor_ia
                 )
                 st.write(f"2️⃣ Recuperados {len(artigos)} artigos relevantes na base...")
                 st.write("3️⃣ Estruturando silogismo jurídico e redação final...")
@@ -322,7 +326,8 @@ if gerar:
                     "relato": relato,
                     "plano": plano,
                     "artigos": artigos,
-                    "texto": resultado_texto
+                    "texto": resultado_texto,
+                    "motor": motor_usado
                 }
                 st.session_state["historico"].insert(0, registro)
                 status.update(label="✅ Minuta fundamentada com sucesso!", state="complete", expanded=False)
@@ -344,6 +349,7 @@ if st.session_state["historico"]:
         c_tit, c_cp, c_dl = st.columns([3, 1.1, 1.2])
         with c_tit:
             st.subheader(atual["titulo"])
+            st.caption(f"🤖 Gerado via: **{atual.get('motor', 'Multi-LLM')}**")
         with c_cp:
             botao_copiar_js(atual["texto"])
         with c_dl:
