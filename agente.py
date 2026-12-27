@@ -61,21 +61,24 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
     for prov in ordem_provedores:
         try:
             if prov == "Gemini":
-                api_key = os.getenv("GEMINI_API_KEY")
-                if not api_key:
-                    continue
-                client = genai.Client(api_key=api_key)
-                cfg = types.GenerateContentConfig(temperature=temperatura)
-                if exigir_json:
-                    cfg.response_mime_type = "application/json"
-                    cfg.response_schema = PlanejamentoJuridico
-                resp = client.models.generate_content(
-                    model="gemini-3.5-flash-lite",
-                    contents=prompt,
-                    config=cfg
-                )
-                if resp.text:
-                    return resp.text, "Google Gemini (3.5 Flash-Lite)"
+                chaves_g = [k for k in [os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_API_KEY_2")] if k]
+                for idx_g, api_key in enumerate(chaves_g):
+                    try:
+                        client = genai.Client(api_key=api_key)
+                        cfg = types.GenerateContentConfig(temperature=temperatura)
+                        if exigir_json:
+                            cfg.response_mime_type = "application/json"
+                            cfg.response_schema = PlanejamentoJuridico
+                        resp = client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=prompt,
+                            config=cfg
+                        )
+                        if resp.text:
+                            return resp.text, f"Google Gemini (Chave {idx_g + 1})"
+                    except Exception as e_g:
+                        if idx_g + 1 == len(chaves_g):
+                            raise e_g
 
             elif prov == "Groq":
                 api_key = os.getenv("GROQ_API_KEY")
@@ -134,16 +137,25 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
 
 def buscar_artigos(supabase: Client, query_texto: str, areas: list[str], limite: int = 8) -> list[dict]:
     try:
-        g_key = os.getenv("GEMINI_API_KEY")
-        if not g_key:
+        chaves_g = [k for k in [os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_API_KEY_2")] if k]
+        if not chaves_g:
             raise ValueError("Sem chave Gemini para embedding")
-        ai_client = genai.Client(api_key=g_key)
-        emb_resp = ai_client.models.embed_content(
-            model="gemini-embedding-001",
-            contents=query_texto,
-            config=types.EmbedContentConfig(output_dimensionality=768)
-        )
-        vetor = emb_resp.embeddings[0].values
+        vetor = None
+        for g_key in chaves_g:
+            try:
+                ai_client = genai.Client(api_key=g_key)
+                emb_resp = ai_client.models.embed_content(
+                    model="gemini-embedding-001",
+                    contents=query_texto,
+                    config=types.EmbedContentConfig(output_dimensionality=768)
+                )
+                vetor = emb_resp.embeddings[0].values
+                break
+            except Exception:
+                continue
+        if vetor is None:
+            raise ValueError("Cota de embedding esgotada nas chaves Gemini")
+
         res = supabase.rpc(
             "buscar_artigos_hibrido",
             {

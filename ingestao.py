@@ -19,7 +19,9 @@ SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-ai_client = genai.Client(api_key=GEMINI_API_KEY)
+chaves_gemini = [k for k in [os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_API_KEY_2")] if k]
+indice_chave = 0
+ai_client = genai.Client(api_key=chaves_gemini[indice_chave])
 
 HOST_PLANALTO = "/".join(["https:/", "www.planalto.gov.br", "ccivil_03", ""])
 
@@ -171,6 +173,7 @@ def fatiar_por_artigos(texto: str, diploma: str, numero_lei: str, areas: list[st
     return list(chunks_dict.values())
 
 def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
+    global ai_client, indice_chave
     total = len(chunks)
     i = 0
     while i < total:
@@ -193,8 +196,12 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
         except Exception as e:
             erro_str = str(e)
             if "PerDay" in erro_str or "requests per day" in erro_str.lower():
-                print("\n[Cota Diária Atingida] O limite gratuito de 1.000 embeddings/dia do Google AI Studio foi alcançado.")
-                print("Todo o progresso anterior já está salvo no Supabase. Rode o script novamente amanhã para continuar exatamente de onde parou!")
+                if indice_chave + 1 < len(chaves_gemini):
+                    indice_chave += 1
+                    ai_client = genai.Client(api_key=chaves_gemini[indice_chave])
+                    print(f"\n[Trocando Chave] Cota da chave {indice_chave} atingida. Alternando para GEMINI_API_KEY_{indice_chave + 1}...")
+                    continue
+                print("\n[Cota Diária Atingida] Limite das chaves alcançado. Progresso salvo no Supabase!")
                 sys.exit(0)
             
             print(f"   [Aviso] Limite por minuto ou rede no lote {i}. Aguardando 60s para retomar...")
