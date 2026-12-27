@@ -51,22 +51,31 @@ def extrair_json(texto: str):
         return []
 
 def buscar_artigos(supabase: Client, ai_client: genai.Client, query_texto: str, areas: list[str], limite: int = 8) -> list[dict]:
-    emb_resp = ai_client.models.embed_content(
-        model="gemini-embedding-001",
-        contents=query_texto,
-        config=types.EmbedContentConfig(output_dimensionality=768)
-    )
-    vetor = emb_resp.embeddings[0].values
-
-    res = supabase.rpc(
-        "buscar_artigos_hibrido",
-        {
-            "query_text": query_texto,
-            "query_embedding": vetor,
-            "filtro_areas": areas,
-            "match_count": limite
-        }
-    ).execute()
+    try:
+        emb_resp = ai_client.models.embed_content(
+            model="gemini-embedding-001",
+            contents=query_texto,
+            config=types.EmbedContentConfig(output_dimensionality=768)
+        )
+        vetor = emb_resp.embeddings[0].values
+        res = supabase.rpc(
+            "buscar_artigos_hibrido",
+            {
+                "query_text": query_texto,
+                "query_embedding": vetor,
+                "filtro_areas": areas,
+                "match_count": limite
+            }
+        ).execute()
+    except Exception:
+        res = supabase.rpc(
+            "buscar_artigos_lexical",
+            {
+                "query_text": query_texto,
+                "filtro_areas": areas,
+                "match_count": limite
+            }
+        ).execute()
 
     raw = res.data
     if isinstance(raw, str):
