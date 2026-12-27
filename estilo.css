@@ -1,0 +1,83 @@
+@import url('https://googleapis.com');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #0F172A;
+}
+#MainMenu, footer { visibility: hidden; }
+header[data-testid="stHeader"] { background: transparent; }
+
+.block-container {
+    padding-top: 1.6rem !important;
+    padding-bottom: 3rem !important;
+    max-width: 1440px;
+}
+
+section[data-testid="stSidebar"] {
+    background-color: #FFFFFF !important;
+    border-right: 1px solid #E2E8F0;
+}
+
+.page-header {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #E2E8F0;
+}
+.page-breadcrumb {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #B45309;
+    margin-bottom: 0.25rem;
+}
+.page-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #0F172A;
+    margin: 0;
+}
+.page-subtitle {
+    font-size: 0.9rem;
+    color: #64748B;
+    margin-top: 0.25rem;
+}
+
+.metric-box {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 1.2rem 1.4rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+.metric-title { font-size: 0.78rem; font-weight: 600; color: #64748B; }
+.metric-value { font-size: 1.65rem; font-weight: 700; color: #0F172A; margin-top: 0.35rem; }
+.metric-foot { font-size: 0.75rem; color: #16A34A; margin-top: 0.25rem; font-weight: 500; }
+
+.empty-preview {
+    background: #FFFFFF;
+    border: 1.5px dashed #CBD5E1;
+    border-radius: 12px;
+    padding: 4rem 2rem;
+    text-align: center;
+    color: #64748B;
+}
+
+.folha-documento {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 2.4rem 2.8rem;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05);
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.06rem;
+    line-height: 1.75;
+    color: #1E293B;
+    max-height: 760px;
+    overflow-y: auto;
+}
+.folha-documento h1, .folha-documento h2, .folha-documento h3 {
+    font-family: 'Inter', sans-serif;
+    color: #0F172A;
+    font-weight: 700;
+}
