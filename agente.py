@@ -1,6 +1,7 @@
 import os
 import io
 import json
+import logging
 import re
 from pathlib import Path
 from pydantic import BaseModel, Field
@@ -14,6 +15,8 @@ from docx.shared import Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 load_dotenv(dotenv_path=Path(__file__).parent / ".env")
+
+logger = logging.getLogger(__name__)
 
 class PlanejamentoJuridico(BaseModel):
     areas: list[str] = Field(
@@ -84,7 +87,7 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
                 api_key = os.getenv("GROQ_API_KEY")
                 if not api_key:
                     continue
-                client = OpenAI(api_key=api_key, base_url="https://groq.com")
+                client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
                 modelo = "llama-3.1-8b-instant" if exigir_json else "llama-3.3-70b-versatile"
                 kwargs = {
                     "model": modelo,
@@ -102,7 +105,7 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
                 api_key = os.getenv("NVIDIA_API_KEY")
                 if not api_key:
                     continue
-                client = OpenAI(api_key=api_key, base_url="https://nvidia.com")
+                client = OpenAI(api_key=api_key, base_url="https://integrate.api.nvidia.com/v1")
                 modelo = "meta/llama-3.3-70b-instruct"
                 resp = client.chat.completions.create(
                     model=modelo,
@@ -118,7 +121,7 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
                 api_key = os.getenv("OPENROUTER_API_KEY")
                 if not api_key:
                     continue
-                client = OpenAI(api_key=api_key, base_url="https://openrouter.ai")
+                client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
                 modelo = "meta-llama/llama-3.3-70b-instruct:free"
                 resp = client.chat.completions.create(
                     model=modelo,
@@ -135,7 +138,7 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
 
     raise RuntimeError(f"Todos os provedores falharam ou estão sem chave. Detalhes: {' | '.join(erros)}")
 
-def buscar_artigos(supabase: Client, query_texto: str, areas: list[str], limite: int = 8) -> list[dict]:
+def buscar_artigos(supabase: Client, query_texto: str, areas: list[str] | None, limite: int = 8) -> list[dict]:
     try:
         chaves_g = [k for k in [os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_API_KEY_2")] if k]
         if not chaves_g:
@@ -165,15 +168,22 @@ def buscar_artigos(supabase: Client, query_texto: str, areas: list[str], limite:
                 "match_count": limite
             }
         ).execute()
-    except Exception:
-        res = supabase.rpc(
-            "buscar_artigos_lexical",
-            {
-                "query_text": query_texto,
-                "filtro_areas": areas,
-                "match_count": limite
-            }
-        ).execute()
+    except Exception as erro_hibrido:
+        logger.warning(
+            "Busca híbrida indisponível; tentando busca lexical (%s)",
+            type(erro_hibrido).__name__
+        )
+        try:
+            res = supabase.rpc(
+                "buscar_artigos_lexical",
+                {
+                    "query_text": query_texto,
+                    "filtro_areas": areas,
+                    "match_count": limite
+                }
+            ).execute()
+        except Exception as erro_lexical:
+            raise RuntimeError("A busca híbrida e a busca lexical falharam.") from erro_lexical
 
     raw = res.data
     if isinstance(raw, str):
@@ -306,34 +316,28 @@ def executar_fluxo_juridico(relato: str, area_manual: str, modo: str, tipo_peca:
     return plano, artigos_unicos, texto_final, prov_redacao
 
 def obter_estatisticas_base() -> dict:
-    try:
-        supabase = obter_supabase()
-        res_total = supabase.table("artigos_lei").select("id", count="exact").limit(1).execute()
-        total_artigos = res_total.count or 0
-        res_leis = supabase.table("artigos_lei").select("diploma").limit(2000).execute()
-        diplomas = sorted({row["diploma"] for row in (res_leis.data or []) if row.get("diploma")})
-        return {"total_artigos": total_artigos, "diplomas": diplomas}
-    except Exception:
-        return {"total_artigos": 0, "diplomas": []}
+    supabase = obter_supabase()
+    res_total = supabase.table("artigos_lei").select("id", count="exact").limit(1).execute()
+    total_artigos = res_total.count or 0
+    res_leis = supabase.table("artigos_lei").select("diploma").limit(2000).execute()
+    diplomas = sorted({row["diploma"] for row in (res_leis.data or []) if row.get("diploma")})
+    return {"total_artigos": total_artigos, "diplomas": diplomas}
 
 def obter_detalhes_acervo() -> list[dict]:
-    try:
-        supabase = obter_supabase()
-        res = supabase.table("artigos_lei").select("diploma, numero_lei, areas").limit(5000).execute()
-        agrupado = {}
-        for row in (res.data or []):
-            chave = (row.get("diploma", "Desconhecido"), row.get("numero_lei", ""))
-            if chave not in agrupado:
-                agrupado[chave] = {
-                    "Diploma": chave[0],
-                    "Lei / Norma": chave[1],
-                    "Áreas": ", ".join(row.get("areas") or []),
-                    "Artigos Indexados": 0
-                }
-            agrupado[chave]["Artigos Indexados"] += 1
-        return sorted(agrupado.values(), key=lambda x: x["Artigos Indexados"], reverse=True)
-    except Exception:
-        return []
+    supabase = obter_supabase()
+    res = supabase.table("artigos_lei").select("diploma, numero_lei, areas").limit(5000).execute()
+    agrupado = {}
+    for row in (res.data or []):
+        chave = (row.get("diploma", "Desconhecido"), row.get("numero_lei", ""))
+        if chave not in agrupado:
+            agrupado[chave] = {
+                "Diploma": chave[0],
+                "Lei / Norma": chave[1],
+                "Áreas": ", ".join(row.get("areas") or []),
+                "Artigos Indexados": 0
+            }
+        agrupado[chave]["Artigos Indexados"] += 1
+    return sorted(agrupado.values(), key=lambda x: x["Artigos Indexados"], reverse=True)
 
 def pesquisar_acervo_direto(termo: str, area: str = "Todas", limite: int = 15) -> list[dict]:
     supabase = obter_supabase()

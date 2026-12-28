@@ -1,5 +1,6 @@
 import os
 import hmac
+import html
 import json
 from pathlib import Path
 import streamlit as st
@@ -67,7 +68,11 @@ for k, v in [("historico", []), ("menu_idx", 0), ("texto_peticao", ""), ("texto_
 def carregar_metricas():
     return obter_estatisticas_base()
 
-stats = carregar_metricas()
+try:
+    stats = carregar_metricas()
+except Exception:
+    st.warning("Não foi possível carregar as métricas da base legislativa.")
+    stats = {"total_artigos": None, "diplomas": []}
 
 def botao_copiar_js(texto: str, key_id: str = "cp"):
     texto_json = json.dumps(texto)
@@ -107,7 +112,8 @@ def renderizar_resultado(registro: dict, prefixo: str):
                     use_container_width=True,
                     key=f"dl_{prefixo}"
                 )
-        st.markdown(f'<div class="folha-documento">\n\n{registro["texto"]}\n\n</div>', unsafe_allow_html=True)
+        texto_seguro = html.escape(registro["texto"])
+        st.markdown(f'<div class="folha-documento">\n\n{texto_seguro}\n\n</div>', unsafe_allow_html=True)
 
     with aba_arts:
         with st.expander("🧠 Ver Triagem Jurídica da IA", expanded=False):
@@ -167,8 +173,10 @@ if pagina == "Visão Geral":
     """, unsafe_allow_html=True)
 
     k1, k2, k3 = st.columns(3)
-    k1.markdown(f'<div class="metric-box"><div class="metric-title">📚 &nbsp; ARTIGOS INDEXADOS</div><div class="metric-value">{stats["total_artigos"]}</div><div class="metric-foot">Base legislativa disponível</div></div>', unsafe_allow_html=True)
-    k2.markdown(f'<div class="metric-box"><div class="metric-title">🏛️ &nbsp; DIPLOMAS ATIVOS</div><div class="metric-value">{len(stats["diplomas"])} leis</div><div class="metric-foot">Busca híbrida RRF + lexical</div></div>', unsafe_allow_html=True)
+    total_artigos = stats["total_artigos"]
+    total_diplomas = len(stats["diplomas"]) if total_artigos is not None else "—"
+    k1.markdown(f'<div class="metric-box"><div class="metric-title">📚 &nbsp; ARTIGOS INDEXADOS</div><div class="metric-value">{total_artigos if total_artigos is not None else "—"}</div><div class="metric-foot">Base legislativa disponível</div></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="metric-box"><div class="metric-title">🏛️ &nbsp; DIPLOMAS ATIVOS</div><div class="metric-value">{total_diplomas} leis</div><div class="metric-foot">Busca híbrida RRF + lexical</div></div>', unsafe_allow_html=True)
     k3.markdown(f'<div class="metric-box"><div class="metric-title">🗂️ &nbsp; DOCUMENTOS NA SESSÃO</div><div class="metric-value">{len(st.session_state["historico"])}</div><div class="metric-foot">Exportação Word disponível</div></div>', unsafe_allow_html=True)
 
     st.write("")

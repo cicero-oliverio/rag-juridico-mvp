@@ -1,6 +1,5 @@
 import os
 import re
-import sys
 import time
 from pathlib import Path
 import requests
@@ -100,9 +99,37 @@ def criar_sessao_http() -> requests.Session:
     })
     return session
 
-def buscar_ids_existentes(numero_lei: str) -> set[str]:
-    resp = supabase.table("artigos_lei").select("chunk_id").eq("numero_lei", numero_lei).execute()
-    return {row["chunk_id"] for row in (resp.data or [])}
+def buscar_artigos_existentes(numero_lei: str) -> dict[str, dict]:
+    campos = (
+        "diploma, numero_lei, artigo, areas, hierarquia, "
+        "texto_oficial, conteudo_embedding, vigente"
+    )
+    existentes = {}
+    inicio = 0
+    tamanho_pagina = 1000
+
+    while True:
+        resp = (
+            supabase.table("artigos_lei")
+            .select(f"chunk_id, {campos}")
+            .eq("numero_lei", numero_lei)
+            .range(inicio, inicio + tamanho_pagina - 1)
+            .execute()
+        )
+        pagina = resp.data or []
+        existentes.update({row["chunk_id"]: row for row in pagina})
+        if len(pagina) < tamanho_pagina:
+            return existentes
+        inicio += tamanho_pagina
+
+def artigo_precisa_atualizar(artigo: dict, existente: dict | None) -> bool:
+    if existente is None:
+        return True
+    campos = (
+        "diploma", "numero_lei", "artigo", "areas", "hierarquia",
+        "texto_oficial", "conteudo_embedding", "vigente"
+    )
+    return any(artigo.get(campo) != existente.get(campo) for campo in campos)
 
 def baixar_e_limpar_html(session: requests.Session, url: str) -> str:
     resp = session.get(url, timeout=60)
@@ -190,7 +217,7 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
                 item["embedding"] = emb.values
 
             supabase.table("artigos_lei").upsert(lote, on_conflict="chunk_id").execute()
-            print(f"   -> {min(i + batch_size, total)}/{total} novos artigos salvos.")
+            print(f"   -> {min(i + batch_size, total)}/{total} artigos sincronizados.")
             i += batch_size
             time.sleep(13)  # Mantém abaixo de 100 req/min no Free Tier
         except Exception as e:
@@ -204,7 +231,9 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
                     continue
                 if "PerDay" in erro_str or "requests per day" in erro_str.lower():
                     print("\n[Cota Diária Atingida] Todas as chaves atingiram o limite diário. Progresso salvo no Supabase!")
-                    sys.exit(0)
+                    raise RuntimeError(
+                        "Cota diária de embeddings atingida; a ingestão ficou incompleta."
+                    ) from e
             print(f"   [Aviso] Aguardando 60s para retomar lote {i}...")
             time.sleep(60)
 
@@ -213,13 +242,18 @@ if __name__ == "__main__":
 
     for lei in CATALOGO_LEIS:
         print(f"\nVerificando: {lei['diploma']} ({lei['numero_lei']})...")
-        existentes = buscar_ids_existentes(lei["numero_lei"])
+        existentes = buscar_artigos_existentes(lei["numero_lei"])
         
         url_completa = HOST_PLANALTO + lei["caminho"]
         texto = baixar_e_limpar_html(sessao, url_completa)
         todos_artigos = fatiar_por_artigos(texto, lei["diploma"], lei["numero_lei"], lei["areas"])
+        if not todos_artigos:
+            raise RuntimeError(f"Nenhum artigo foi extraído de {lei['diploma']}; ingestão interrompida.")
         
-        pendentes = [art for art in todos_artigos if art["chunk_id"] not in existentes]
+        pendentes = [
+            art for art in todos_artigos
+            if artigo_precisa_atualizar(art, existentes.get(art["chunk_id"]))
+        ]
         print(f"Total extraído: {len(todos_artigos)} | Já no banco: {len(existentes)} | Pendentes: {len(pendentes)}")
         
         if pendentes:

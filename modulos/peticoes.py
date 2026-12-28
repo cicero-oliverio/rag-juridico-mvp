@@ -67,18 +67,23 @@ def renderizar_peticoes(provedor_ia: str, renderizar_resultado_fn):
                         relato_pet, area_pet, "Minuta de Petição Completa", tipo_peca, polo_cliente, provedor_ia
                     )
                     st.write(f"2️⃣ Recuperados {len(artigos)} artigos aplicáveis...")
-                    reg = {
-                        "horario": datetime.now().strftime("%H:%M:%S"),
-                        "titulo": f"{tipo_peca} ({', '.join(plano.get('areas', []))})",
-                        "relato": relato_pet,
-                        "plano": plano,
-                        "artigos": artigos,
-                        "texto": txt_out,
-                        "motor": motor
-                    }
-                    st.session_state["historico"].insert(0, reg)
-                    st.session_state["ultimo_pet"] = reg
-                    status.update(label="✅ Minuta concluída!", state="complete", expanded=False)
+                    if not artigos:
+                        st.session_state.pop("ultimo_pet", None)
+                        st.warning(txt_out)
+                        status.update(label="⚠️ Nenhum artigo encontrado", state="complete", expanded=False)
+                    else:
+                        reg = {
+                            "horario": datetime.now().strftime("%H:%M:%S"),
+                            "titulo": f"{tipo_peca} ({', '.join(plano.get('areas', []))})",
+                            "relato": relato_pet,
+                            "plano": plano,
+                            "artigos": artigos,
+                            "texto": txt_out,
+                            "motor": motor
+                        }
+                        st.session_state["historico"].insert(0, reg)
+                        st.session_state["ultimo_pet"] = reg
+                        status.update(label="✅ Minuta concluída!", state="complete", expanded=False)
                 except Exception as e:
                     status.update(label="❌ Erro na geração", state="error")
                     st.error(f"Erro: {e}")

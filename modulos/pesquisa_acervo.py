@@ -29,18 +29,23 @@ def renderizar_pesquisa(provedor_ia: str, renderizar_resultado_fn):
                     plano, artigos, txt_out, motor = executar_fluxo_juridico(
                         duvida, area_pesq, "Parecer de Enquadramento", "Parecer Jurídico", "Consulente", provedor_ia
                     )
-                    reg = {
-                        "horario": datetime.now().strftime("%H:%M:%S"),
-                        "titulo": f"Parecer de Enquadramento ({', '.join(plano.get('areas', []))})",
-                        "relato": duvida,
-                        "plano": plano,
-                        "artigos": artigos,
-                        "texto": txt_out,
-                        "motor": motor
-                    }
-                    st.session_state["historico"].insert(0, reg)
-                    st.session_state["ultimo_pesq"] = reg
-                    status.update(label="✅ Pesquisa concluída!", state="complete", expanded=False)
+                    if not artigos:
+                        st.session_state.pop("ultimo_pesq", None)
+                        st.warning(txt_out)
+                        status.update(label="⚠️ Nenhum artigo encontrado", state="complete", expanded=False)
+                    else:
+                        reg = {
+                            "horario": datetime.now().strftime("%H:%M:%S"),
+                            "titulo": f"Parecer de Enquadramento ({', '.join(plano.get('areas', []))})",
+                            "relato": duvida,
+                            "plano": plano,
+                            "artigos": artigos,
+                            "texto": txt_out,
+                            "motor": motor
+                        }
+                        st.session_state["historico"].insert(0, reg)
+                        st.session_state["ultimo_pesq"] = reg
+                        status.update(label="✅ Pesquisa concluída!", state="complete", expanded=False)
                 except Exception as e:
                     status.update(label="❌ Erro na pesquisa", state="error")
                     st.error(f"Erro: {e}")
@@ -61,7 +66,11 @@ def renderizar_acervo():
     def carregar_tabela():
         return obter_detalhes_acervo()
 
-    detalhes = carregar_tabela()
+    try:
+        detalhes = carregar_tabela()
+    except Exception as erro:
+        st.error(f"Não foi possível carregar o acervo legislativo: {erro}")
+        detalhes = []
     if detalhes:
         st.subheader("🏛️ Diplomas Legislativos na Base")
         st.dataframe(detalhes, use_container_width=True, hide_index=True)
@@ -77,11 +86,14 @@ def renderizar_acervo():
     if st.button("Buscar na Legislação", type="primary"):
         if termo.strip():
             with st.spinner("Buscando artigos..."):
-                achados = pesquisar_acervo_direto(termo, area, limite=12)
-                if not achados:
-                    st.info("Nenhum artigo encontrado com esse termo.")
-                for art in achados:
-                    with st.container(border=True):
-                        st.markdown(f"**{art.get('diploma')} ({art.get('numero_lei')}) — Art. {art.get('artigo')}**")
-                        st.caption(art.get("hierarquia", ""))
-                        st.write(art.get("texto_oficial", ""))
+                try:
+                    achados = pesquisar_acervo_direto(termo, area, limite=12)
+                    if not achados:
+                        st.info("Nenhum artigo encontrado com esse termo.")
+                    for art in achados:
+                        with st.container(border=True):
+                            st.markdown(f"**{art.get('diploma')} ({art.get('numero_lei')}) — Art. {art.get('artigo')}**")
+                            st.caption(art.get("hierarquia", ""))
+                            st.write(art.get("texto_oficial", ""))
+                except Exception as erro:
+                    st.error(f"Falha ao pesquisar a legislação: {erro}")

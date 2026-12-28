@@ -51,18 +51,23 @@ def renderizar_contratos(provedor_ia: str, renderizar_resultado_fn):
                     plano, artigos, txt_out, motor = executar_fluxo_juridico(
                         contexto_completo, area_doc, "Auditoria de Contrato (Riscos e Cláusulas)", "Auditoria Contratual", "Consulente", provedor_ia
                     )
-                    reg = {
-                        "horario": datetime.now().strftime("%H:%M:%S"),
-                        "titulo": f"Auditoria Contratual ({', '.join(plano.get('areas', []))})",
-                        "relato": contexto_completo,
-                        "plano": plano,
-                        "artigos": artigos,
-                        "texto": txt_out,
-                        "motor": motor
-                    }
-                    st.session_state["historico"].insert(0, reg)
-                    st.session_state["ultimo_doc"] = reg
-                    status.update(label="✅ Auditoria concluída!", state="complete", expanded=False)
+                    if not artigos:
+                        st.session_state.pop("ultimo_doc", None)
+                        st.warning(txt_out)
+                        status.update(label="⚠️ Nenhum artigo encontrado", state="complete", expanded=False)
+                    else:
+                        reg = {
+                            "horario": datetime.now().strftime("%H:%M:%S"),
+                            "titulo": f"Auditoria Contratual ({', '.join(plano.get('areas', []))})",
+                            "relato": contexto_completo,
+                            "plano": plano,
+                            "artigos": artigos,
+                            "texto": txt_out,
+                            "motor": motor
+                        }
+                        st.session_state["historico"].insert(0, reg)
+                        st.session_state["ultimo_doc"] = reg
+                        status.update(label="✅ Auditoria concluída!", state="complete", expanded=False)
                 except Exception as e:
                     status.update(label="❌ Erro na auditoria", state="error")
                     st.error(f"Erro: {e}")
