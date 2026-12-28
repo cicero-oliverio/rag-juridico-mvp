@@ -134,7 +134,10 @@ def artigo_precisa_atualizar(artigo: dict, existente: dict | None) -> bool:
 def baixar_e_limpar_html(session: requests.Session, url: str) -> str:
     resp = session.get(url, timeout=60)
     resp.raise_for_status()
-    resp.encoding = "windows-1252" if "iso-8859-1" in resp.text.lower() or "windows-1252" in resp.text.lower() else resp.apparent_encoding
+    if resp.content.startswith((b"\xff\xfe", b"\xfe\xff")):
+        resp.encoding = "utf-16"
+    else:
+        resp.encoding = "windows-1252" if "iso-8859-1" in resp.text.lower() or "windows-1252" in resp.text.lower() else resp.apparent_encoding
     soup = BeautifulSoup(resp.text, "html.parser")
 
     for tag in soup.find_all(["strike", "del", "s"]):
