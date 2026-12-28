@@ -1,0 +1,151 @@
+:root {
+    color-scheme: dark;
+    --ink: #e5edf7;
+    --muted: #aab8ca;
+    --line: #34445a;
+    --surface: #1b293b;
+    --canvas: #111c2b;
+    --navy: #e5edf7;
+    --blue: #7ba8ff;
+    --gold: #e8c58b;
+    --green: #6bd3a4;
+}
+
+.stApp, [data-testid="stAppViewContainer"] {
+    background: var(--canvas);
+    color: var(--ink);
+}
+
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stCaptionContainer"],
+.stApp label,
+.stApp [data-testid="stWidgetLabel"] p {
+    color: var(--ink);
+}
+
+.stApp [data-testid="stCaptionContainer"] {
+    color: var(--muted);
+}
+
+section[data-testid="stSidebar"] {
+    background: var(--surface) !important;
+    border-right-color: var(--line);
+}
+
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3 {
+    color: var(--navy);
+}
+
+[data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="stExpander"],
+[data-testid="stForm"] {
+    border-color: var(--line) !important;
+    background: var(--surface);
+}
+
+[data-baseweb="input"] > div,
+[data-baseweb="select"] > div,
+[data-baseweb="textarea"] > div,
+.stApp input,
+.stApp textarea {
+    border-color: var(--line);
+    background: #152235;
+    color: var(--ink);
+}
+
+.stApp [role="combobox"] {
+    color: var(--ink);
+}
+
+section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #152235;
+}
+
+section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) button[aria-label="Open"] {
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+}
+
+[data-baseweb="popover"],
+[role="listbox"] {
+    border-color: var(--line);
+    background: var(--surface);
+    color: var(--ink);
+}
+
+[role="option"] {
+    color: var(--ink);
+}
+
+.stButton > button,
+.stDownloadButton > button {
+    border-color: var(--line);
+    background: #24364d;
+    color: var(--ink);
+}
+
+[data-testid="stTabs"] [role="tab"] {
+    color: var(--muted);
+}
+
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+    color: var(--blue);
+}
+
+.page-header,
+.saas-hero {
+    border-bottom-color: var(--line);
+}
+
+.page-breadcrumb,
+.saas-badge {
+    color: var(--gold);
+}
+
+.metric-box {
+    border-color: var(--line);
+    background: var(--surface);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.metric-box:hover,
+[data-testid="stVerticalBlockBorderWrapper"]:hover {
+    border-color: #50647e !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.workflow-icon {
+    border-color: #34445a;
+    background: #24364d;
+}
+
+.empty-preview {
+    border-color: #50647e;
+    background: var(--surface);
+    color: var(--muted);
+}
+
+.folha-documento {
+    border-color: var(--line);
+    background: #f8fafc;
+    color: #26374d;
+}
+
+.folha-documento h1,
+.folha-documento h2,
+.folha-documento h3 {
+    color: #142b4a;
+}
+
+[data-testid="stDataFrame"],
+[data-testid="stTable"] {
+    border-color: var(--line);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #8798ad;
+}

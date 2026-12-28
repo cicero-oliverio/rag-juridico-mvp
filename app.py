@@ -20,9 +20,15 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+if "modo_escuro" not in st.session_state:
+    st.session_state["modo_escuro"] = False
+
 css_path = Path(__file__).parent / "estilo.css"
 if css_path.exists():
-    st.markdown(f"<style>{css_path.read_text()}</style>", unsafe_allow_html=True)
+    css = css_path.read_text()
+    if st.session_state["modo_escuro"]:
+        css += "\n" + (Path(__file__).parent / "tema_escuro.css").read_text()
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 def verificar_autenticacao() -> bool:
     senha_correta = os.getenv("APP_PASSWORD")
@@ -119,6 +125,11 @@ with st.sidebar:
     st.caption("Workspace de inteligência jurídica")
     OPCOES = ["Visão Geral", "Redação de Petições", "Análise de Contratos", "Pesquisa Jurídica", "Acervo Legislativo"]
     ICONES = ["grid-1x2", "pen", "file-earmark-check", "search", "book"]
+    cor_icone_menu = "#AAB8CA" if st.session_state["modo_escuro"] else "#64748B"
+    cor_texto_menu = "#D7E1EE" if st.session_state["modo_escuro"] else "#172B4D"
+    fundo_container_menu = "#1B293B" if st.session_state["modo_escuro"] else "transparent"
+    fundo_menu_selecionado = "#2A3C54" if st.session_state["modo_escuro"] else "#EFF6FF"
+    cor_menu_selecionado = "#BFDBFE" if st.session_state["modo_escuro"] else "#1E3A8A"
 
     escolha = option_menu(
         menu_title=None,
@@ -126,14 +137,16 @@ with st.sidebar:
         icons=ICONES,
         default_index=st.session_state["menu_idx"],
         styles={
-            "container": {"padding": "0!important", "background-color": "transparent"},
-            "icon": {"color": "#64748B", "font-size": "15px"},
-            "nav-link": {"font-size": "14px", "text-align": "left", "margin": "3px 0px", "padding": "10px 12px", "border-radius": "8px"},
-            "nav-link-selected": {"background-color": "#EFF6FF", "color": "#1E3A8A", "font-weight": "600"},
+            "container": {"padding": "0!important", "background-color": fundo_container_menu},
+            "icon": {"color": cor_icone_menu, "font-size": "15px"},
+            "nav-link": {"color": cor_texto_menu, "font-size": "14px", "text-align": "left", "margin": "3px 0px", "padding": "10px 12px", "border-radius": "8px"},
+            "nav-link-selected": {"background-color": fundo_menu_selecionado, "color": cor_menu_selecionado, "font-weight": "600"},
         }
     )
     st.session_state["menu_idx"] = OPCOES.index(escolha)
 
+    st.divider()
+    st.toggle("🌙 Modo escuro", key="modo_escuro")
     st.divider()
     st.caption("MOTOR DE INTELIGÊNCIA")
     provedor_ia = st.selectbox("Motor:", ["Automático (Fallback Inteligente)", "Gemini", "Groq", "NVIDIA NIM", "OpenRouter"], label_visibility="collapsed")

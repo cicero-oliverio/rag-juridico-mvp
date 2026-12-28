@@ -44,6 +44,21 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
     color: var(--muted);
 }
 
+section[data-testid="stSidebar"] input[role="combobox"] {
+    min-width: 0;
+    padding-left: 0.55rem;
+    font-size: 0.72rem;
+    letter-spacing: -0.02em;
+}
+
+section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) {
+    min-width: 0;
+}
+
+section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) button[aria-label="Open"] {
+    flex: 0 0 2rem;
+}
+
 [data-testid="stVerticalBlockBorderWrapper"] {
     border-color: var(--line) !important;
     border-radius: 14px !important;
