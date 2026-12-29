@@ -10,6 +10,8 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 from bs4.element import Tag
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 
 URL_BANCO_SENTENCAS = "https://esaj.tjsp.jus.br/cjpg/"
@@ -151,6 +153,27 @@ def _paginas_disponiveis(html: str) -> list[int]:
     return sorted(paginas)
 
 
+def _criar_sessao_tjsp() -> requests.Session:
+    session = requests.Session()
+    retry = Retry(
+        total=2,
+        connect=2,
+        read=2,
+        status=1,
+        backoff_factor=0.3,
+        status_forcelist=(502, 503, 504),
+        allowed_methods=frozenset({"GET"}),
+        respect_retry_after_header=False,
+        raise_on_status=False,
+    )
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    session.headers.update({
+        "Accept-Language": "pt-BR,pt;q=0.9",
+        "User-Agent": "LexRAG internal research prototype",
+    })
+    return session
+
+
 def pesquisar_sentencas_tjsp(
     tema: str,
     data_inicio: date,
@@ -164,11 +187,7 @@ def pesquisar_sentencas_tjsp(
     if not 1 <= paginas <= MAX_PAGES_PER_SEARCH:
         raise ValueError(f"Selecione de 1 a {MAX_PAGES_PER_SEARCH} páginas.")
 
-    with requests.Session() as session:
-        session.headers.update({
-            "Accept-Language": "pt-BR,pt;q=0.9",
-            "User-Agent": "LexRAG internal research prototype",
-        })
+    with _criar_sessao_tjsp() as session:
         formulario_resposta = session.get(URL_BANCO_SENTENCAS, timeout=(10, 30))
         formulario_resposta.raise_for_status()
         formulario_soup = BeautifulSoup(formulario_resposta.text, "html.parser")

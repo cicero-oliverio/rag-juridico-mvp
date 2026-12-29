@@ -4,6 +4,8 @@ from unittest.mock import MagicMock, Mock, patch
 
 from jurisprudencia_tjsp import (
     DecisaoTjsp,
+    URL_BANCO_SENTENCAS,
+    _criar_sessao_tjsp,
     classificar_resultado,
     parsear_decisoes,
     pesquisar_sentencas_tjsp,
@@ -150,6 +152,19 @@ class TestJurisprudenciaTjsp(unittest.TestCase):
                     date(2025, 1, 1),
                 )
         criar_sessao.assert_not_called()
+
+    def test_sessao_tem_retry_limitado_para_get_sem_repetir_post(self):
+        sessao = _criar_sessao_tjsp()
+        try:
+            retries = sessao.get_adapter(URL_BANCO_SENTENCAS).max_retries
+
+            self.assertEqual(retries.total, 2)
+            self.assertEqual(retries.read, 2)
+            self.assertEqual(retries.status_forcelist, (502, 503, 504))
+            self.assertIn("GET", retries.allowed_methods)
+            self.assertNotIn("POST", retries.allowed_methods)
+        finally:
+            sessao.close()
 
 
 if __name__ == "__main__":
