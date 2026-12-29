@@ -1,0 +1,133 @@
+import io
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+from docx import Document
+
+os.environ.update({
+    "GEMINI_API_KEY": "test-key",
+    "GEMINI_API_KEY_2": "",
+})
+
+import leitor_documentos
+
+
+class TestLeitorDocumentos(unittest.TestCase):
+    def test_extrai_paragrafos_e_celulas_de_docx(self):
+        documento = Document()
+        documento.add_paragraph("Cláusula primeira")
+        tabela = documento.add_table(rows=1, cols=2)
+        tabela.cell(0, 0).text = "Prazo"
+        tabela.cell(0, 1).text = "12 meses"
+        buffer = io.BytesIO()
+        documento.save(buffer)
+
+        texto = leitor_documentos.extrair_texto_docx(buffer.getvalue())
+
+        self.assertIn("Cláusula primeira", texto)
+        self.assertIn("Prazo | 12 meses", texto)
+
+    def test_processa_docx_localmente(self):
+        arquivo = Mock(name="contrato.DOCX")
+        arquivo.name = "contrato.DOCX"
+        arquivo.getvalue.return_value = b"conteudo-docx"
+
+        with patch.object(
+            leitor_documentos,
+            "extrair_texto_docx",
+            return_value="texto extraído",
+        ) as extrair:
+            resultado = leitor_documentos.processar_arquivo_enviado(arquivo)
+
+        self.assertEqual(resultado, "texto extraído")
+        extrair.assert_called_once_with(b"conteudo-docx")
+
+    def test_pdf_e_enviado_com_mime_type_correto(self):
+        arquivo = Mock(name="contrato.PDF")
+        arquivo.name = "contrato.PDF"
+        arquivo.getvalue.return_value = b"conteudo-pdf"
+
+        with patch.object(
+            leitor_documentos,
+            "extrair_texto_multimodal",
+            return_value="texto do PDF",
+        ) as extrair:
+            resultado = leitor_documentos.processar_arquivo_enviado(arquivo)
+
+        self.assertEqual(resultado, "texto do PDF")
+        extrair.assert_called_once_with(b"conteudo-pdf", "application/pdf")
+
+    def test_imagens_sao_enviadas_com_mime_type_correspondente(self):
+        formatos = {
+            "pagina.png": "image/png",
+            "pagina.jpg": "image/jpeg",
+            "pagina.jpeg": "image/jpeg",
+            "pagina.webp": "image/webp",
+        }
+        with patch.object(
+            leitor_documentos,
+            "extrair_texto_multimodal",
+            return_value="texto",
+        ) as extrair:
+            for nome, mime_type in formatos.items():
+                with self.subTest(nome=nome):
+                    arquivo = Mock()
+                    arquivo.name = nome
+                    arquivo.getvalue.return_value = b"imagem"
+
+                    self.assertEqual(
+                        leitor_documentos.processar_arquivo_enviado(arquivo),
+                        "texto",
+                    )
+                    self.assertEqual(
+                        extrair.call_args.args,
+                        (b"imagem", mime_type),
+                    )
+
+    def test_rejeita_extensao_nao_suportada(self):
+        arquivo = Mock(name="contrato.txt")
+        arquivo.name = "contrato.txt"
+        arquivo.getvalue.return_value = b"texto"
+
+        with self.assertRaisesRegex(ValueError, "Formato não suportado"):
+            leitor_documentos.processar_arquivo_enviado(arquivo)
+
+    def test_leitura_multimodal_tenta_a_segunda_chave_apos_falha(self):
+        primeira = Mock()
+        primeira.models.generate_content.side_effect = RuntimeError("cota")
+        segunda = Mock()
+        segunda.models.generate_content.return_value.text = "  texto lido  "
+
+        with (
+            patch.dict(
+                os.environ,
+                {"GEMINI_API_KEY": "chave-1", "GEMINI_API_KEY_2": "chave-2"},
+            ),
+            patch(
+                "leitor_documentos.genai.Client",
+                side_effect=[primeira, segunda],
+            ) as criar_cliente,
+        ):
+            resultado = leitor_documentos.extrair_texto_multimodal(
+                b"imagem",
+                "image/png",
+            )
+
+        self.assertEqual(resultado, "texto lido")
+        self.assertEqual(criar_cliente.call_count, 2)
+
+    def test_leitura_multimodal_sem_chaves_falha_explicitamente(self):
+        with patch.dict(
+            os.environ,
+            {"GEMINI_API_KEY": "", "GEMINI_API_KEY_2": ""},
+        ):
+            with self.assertRaisesRegex(ValueError, "GEMINI_API_KEY"):
+                leitor_documentos.extrair_texto_multimodal(
+                    b"pdf",
+                    "application/pdf",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

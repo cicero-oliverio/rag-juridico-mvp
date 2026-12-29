@@ -27,6 +27,7 @@ O menu lateral da aplicação oferece:
 | **Análise de Contratos** | Extrai conteúdo de arquivos ou texto colado e auxilia na identificação de riscos e omissões. |
 | **Pesquisa Jurídica** | Pesquisa artigos e produz um parecer de enquadramento com base no acervo. |
 | **Acervo Legislativo** | Lista os diplomas indexados e permite busca direta por artigos, sem geração de texto por LLM. |
+| **Análise de Sentenças TJSP** | Consulta sob demanda o Banco de Sentenças público e exibe contagens descritivas por tema, magistrado e vara. |
 
 Na análise de contratos, são aceitos arquivos **PDF, DOCX, PNG, JPG/JPEG e WEBP**. DOCX é extraído localmente; PDFs e imagens são enviados ao Gemini para transcrição.
 
@@ -158,13 +159,13 @@ O plano gratuito do Gemini pode limitar a quantidade diária de embeddings. Quan
 
 ## 🧪 Testes
 
-Execute os testes disponíveis com a biblioteca padrão do Python:
+Com as dependências do projeto instaladas, execute a suíte:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-Atualmente, há testes focados na decodificação de HTML UTF-16 do Planalto e na interrupção controlada quando a cota diária de embeddings se esgota.
+Os testes usam `unittest` e o teste de interface usa o `AppTest` já incluído no Streamlit. Cobrem ingestão e atualização de artigos, parsing/classificação da pesquisa TJSP, fallback de busca e fluxo jurídico, leitura de DOCX/PDF e estados de validação das telas. Chamadas a Gemini, Supabase e TJSP são simuladas nos testes automatizados.
 
 ## 🗂️ Estrutura do projeto
 
@@ -173,15 +174,21 @@ Atualmente, há testes focados na decodificação de HTML UTF-16 do Planalto e n
 ├── app.py                       # Aplicação Streamlit, autenticação e navegação
 ├── agente.py                    # Fluxo jurídico, LLM, Supabase e geração de DOCX
 ├── ingestao.py                  # Coleta, segmentação e indexação da legislação
+├── jurisprudencia_tjsp.py       # Consulta limitada e parser do Banco de Sentenças TJSP
 ├── leitor_documentos.py         # Extração de DOCX e leitura multimodal
 ├── modulos/
+│   ├── analise_decisoes_tjsp.py # Interface para análise descritiva das sentenças
 │   ├── contratos.py             # Interface de análise de contratos
 │   ├── peticoes.py              # Interface de redação de petições
 │   └── pesquisa_acervo.py       # Pesquisa jurídica e consulta ao acervo
 ├── estilo.css                   # Estilos do tema claro
 ├── tema_escuro.css              # Ajustes do tema escuro
 ├── tests/
-│   └── test_ingestao.py         # Testes focados de ingestão
+│   ├── test_agente.py           # Busca jurídica, fluxo e geração DOCX
+│   ├── test_frontend.py         # Estados das telas Streamlit via AppTest
+│   ├── test_ingestao.py         # Extração, segmentação e embeddings
+│   ├── test_jurisprudencia_tjsp.py # Conector, parser e classificação descritiva
+│   └── test_leitor_documentos.py # Extração e roteamento de documentos
 └── .github/workflows/
     └── ingestao_leis.yml        # Ingestão agendada no GitHub Actions
 ```
@@ -195,6 +202,13 @@ Atualmente, há testes focados na decodificação de HTML UTF-16 do Planalto e n
 | Falha ao gerar embeddings ou ler PDF/imagem | Confira `GEMINI_API_KEY`, disponibilidade do modelo e limites da conta. |
 | `429 RESOURCE_EXHAUSTED` durante a ingestão | É limite do provedor. Aguarde a renovação da cota e execute a ingestão novamente. |
 | Nenhum artigo extraído de um diploma | Confira a disponibilidade/formato da página oficial e a extração antes de alterar a base. |
+| Banco de Sentenças TJSP indisponível ou sem resultados | Confira os critérios na fonte oficial; a interface do portal pode mudar e a consulta não acessa decisões fora do período/páginas selecionados. |
+
+### Pesquisa de sentenças e limites de interpretação
+
+A opção **Análise de Sentenças TJSP** consulta a interface pública do Banco de Sentenças somente quando acionada pela pessoa usuária, com limite de cinco páginas (até 50 resultados) e intervalo de até um ano. A consulta depende de uma interface web do TJSP, não de uma API pública documentada, e pode deixar de funcionar se o portal mudar. Os resultados ficam apenas no estado da sessão e o aplicativo não persiste nem envia o texto integral das decisões a provedores de IA.
+
+A classificação do dispositivo usa expressões do trecho final retornado pelo portal; resultados não identificados e possíveis erros de classificação devem ser conferidos na fonte oficial. Percentuais são ocultados em grupos com menos de 20 decisões classificáveis. Mesmo acima desse limite, os números são apenas descritivos da amostra recuperada: não representam previsão, recomendação jurídica, perfil definitivo de magistrado ou garantia sobre casos futuros. A busca depende da expressão e dos filtros selecionados, e os metadados/textos disponíveis no portal podem ser incompletos.
 
 O catálogo legislativo está limitado aos diplomas definidos em `CATALOGO_LEIS`; a ingestão não sincroniza jurisprudência. As respostas dos modelos podem conter erros ou omissões e devem ser revisadas por uma pessoa responsável.
 

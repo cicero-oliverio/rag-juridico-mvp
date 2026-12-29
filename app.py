@@ -11,6 +11,7 @@ from agente import gerar_docx, obter_estatisticas_base
 from modulos.peticoes import renderizar_peticoes
 from modulos.contratos import renderizar_contratos
 from modulos.pesquisa_acervo import renderizar_pesquisa, renderizar_acervo
+from modulos.analise_decisoes_tjsp import renderizar_analise_decisoes
 
 load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 
@@ -133,8 +134,8 @@ def renderizar_resultado(registro: dict, prefixo: str):
 with st.sidebar:
     st.markdown("### ⚖️ LexRAG")
     st.caption("Workspace de inteligência jurídica")
-    OPCOES = ["Visão Geral", "Redação de Petições", "Análise de Contratos", "Pesquisa Jurídica", "Acervo Legislativo"]
-    ICONES = ["grid-1x2", "pen", "file-earmark-check", "search", "book"]
+    OPCOES = ["Visão Geral", "Redação de Petições", "Análise de Contratos", "Pesquisa Jurídica", "Acervo Legislativo", "Análise de Sentenças TJSP"]
+    ICONES = ["grid-1x2", "pen", "file-earmark-check", "search", "book", "bar-chart"]
     cor_icone_menu = "#AAB8CA" if st.session_state["modo_escuro"] else "#64748B"
     cor_texto_menu = "#D7E1EE" if st.session_state["modo_escuro"] else "#172B4D"
     fundo_container_menu = "#1B293B" if st.session_state["modo_escuro"] else "transparent"
@@ -232,3 +233,6 @@ elif pagina == "Pesquisa Jurídica":
 
 elif pagina == "Acervo Legislativo":
     renderizar_acervo()
+
+elif pagina == "Análise de Sentenças TJSP":
+    renderizar_analise_decisoes()
