@@ -1,8 +1,9 @@
 import os
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import requests
+import ingestao
 
 os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
 os.environ.setdefault("SUPABASE_KEY", "test-key")
@@ -31,6 +32,24 @@ class TestIngestaoHtml(unittest.TestCase):
 
         self.assertEqual([artigo["artigo"] for artigo in artigos], ["1º", "2º"])
         self.assertIn("direito à proteção", artigos[1]["texto_oficial"])
+
+    def test_cota_diaria_interrompe_sem_repetir_lotes(self):
+        client = Mock()
+        client.models.embed_content.side_effect = RuntimeError(
+            "429 RESOURCE_EXHAUSTED EmbeddingRequestsPerDayPerProjectPerModel-FreeTier"
+        )
+
+        with (
+            patch.object(ingestao, "ai_client", client),
+            patch.object(ingestao, "chaves_gemini", ["test-key"]),
+            patch.object(ingestao, "indice_chave", 0),
+            patch.object(ingestao.time, "sleep"),
+        ):
+            with self.assertRaisesRegex(
+                ingestao.CotaDiariaEmbeddingsEsgotada,
+                "Os lotes anteriores foram salvos no Supabase",
+            ):
+                ingestao.gerar_embeddings_e_salvar([{"conteudo_embedding": "Artigo de teste"}])
 
 
 if __name__ == "__main__":

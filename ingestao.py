@@ -22,6 +22,9 @@ chaves_gemini = [k for k in [os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_API_
 indice_chave = 0
 ai_client = genai.Client(api_key=chaves_gemini[indice_chave])
 
+class CotaDiariaEmbeddingsEsgotada(RuntimeError):
+    pass
+
 HOST_PLANALTO = "/".join(["https:/", "www.planalto.gov.br", "ccivil_03", ""])
 
 CATALOGO_LEIS = [
@@ -233,35 +236,41 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
                     print(f"\n[Trocando Chave] Alternando para GEMINI_API_KEY_{indice_chave + 1}...")
                     continue
                 if "PerDay" in erro_str or "requests per day" in erro_str.lower():
-                    print("\n[Cota Diária Atingida] Todas as chaves atingiram o limite diário. Progresso salvo no Supabase!")
-                    raise RuntimeError(
-                        "Cota diária de embeddings atingida; a ingestão ficou incompleta."
+                    raise CotaDiariaEmbeddingsEsgotada(
+                        "O Google Gemini atingiu a cota diária de embeddings. "
+                        "Os lotes anteriores foram salvos no Supabase; execute a ingestão "
+                        "novamente após a renovação da cota. Os artigos já sincronizados "
+                        "serão ignorados."
                     ) from e
             print(f"   [Aviso] Aguardando 60s para retomar lote {i}...")
             time.sleep(60)
 
 if __name__ == "__main__":
-    sessao = criar_sessao_http()
+    try:
+        sessao = criar_sessao_http()
 
-    for lei in CATALOGO_LEIS:
-        print(f"\nVerificando: {lei['diploma']} ({lei['numero_lei']})...")
-        existentes = buscar_artigos_existentes(lei["numero_lei"])
-        
-        url_completa = HOST_PLANALTO + lei["caminho"]
-        texto = baixar_e_limpar_html(sessao, url_completa)
-        todos_artigos = fatiar_por_artigos(texto, lei["diploma"], lei["numero_lei"], lei["areas"])
-        if not todos_artigos:
-            raise RuntimeError(f"Nenhum artigo foi extraído de {lei['diploma']}; ingestão interrompida.")
-        
-        pendentes = [
-            art for art in todos_artigos
-            if artigo_precisa_atualizar(art, existentes.get(art["chunk_id"]))
-        ]
-        print(f"Total extraído: {len(todos_artigos)} | Já no banco: {len(existentes)} | Pendentes: {len(pendentes)}")
-        
-        if pendentes:
-            gerar_embeddings_e_salvar(pendentes)
-        else:
-            print("   -> Nada novo a ingerir para esta lei.")
+        for lei in CATALOGO_LEIS:
+            print(f"\nVerificando: {lei['diploma']} ({lei['numero_lei']})...")
+            existentes = buscar_artigos_existentes(lei["numero_lei"])
 
-    print("\nCatálogo completo sincronizado com o Supabase!")
+            url_completa = HOST_PLANALTO + lei["caminho"]
+            texto = baixar_e_limpar_html(sessao, url_completa)
+            todos_artigos = fatiar_por_artigos(texto, lei["diploma"], lei["numero_lei"], lei["areas"])
+            if not todos_artigos:
+                raise RuntimeError(f"Nenhum artigo foi extraído de {lei['diploma']}; ingestão interrompida.")
+
+            pendentes = [
+                art for art in todos_artigos
+                if artigo_precisa_atualizar(art, existentes.get(art["chunk_id"]))
+            ]
+            print(f"Total extraído: {len(todos_artigos)} | Já no banco: {len(existentes)} | Pendentes: {len(pendentes)}")
+
+            if pendentes:
+                gerar_embeddings_e_salvar(pendentes)
+            else:
+                print("   -> Nada novo a ingerir para esta lei.")
+
+        print("\nCatálogo completo sincronizado com o Supabase!")
+    except CotaDiariaEmbeddingsEsgotada as erro:
+        print(f"\n[Ingestão pausada] {erro}")
+        raise SystemExit(1) from None
