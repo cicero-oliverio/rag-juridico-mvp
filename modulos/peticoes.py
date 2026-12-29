@@ -8,7 +8,7 @@ from leitor_documentos import (
     extrair_texto_pdf,
 )
 
-def renderizar_peticoes(provedor_ia: str, renderizar_resultado_fn):
+def renderizar_redacao_pecas(provedor_ia: str, renderizar_resultado_fn):
     st.markdown("""
     <div class="saas-hero">
         <span class="saas-badge">SILOGISMO JURÍDICO • BUSCA DUPLA</span>
@@ -97,13 +97,31 @@ def renderizar_peticoes(provedor_ia: str, renderizar_resultado_fn):
     if "ultimo_pet" in st.session_state:
         renderizar_resultado_fn(st.session_state["ultimo_pet"], "peticao")
 
+
+def renderizar_analise_resposta_peca(provedor_ia: str, renderizar_resultado_fn):
+    st.markdown("""
+    <div class="saas-hero">
+        <span class="saas-badge">ANÁLISE DE DOCUMENTOS PROCESSUAIS</span>
+        <h1>📄 Analisar e responder a uma peça recebida</h1>
+    </div>
+    """, unsafe_allow_html=True)
+    _renderizar_resposta_pdf(provedor_ia, renderizar_resultado_fn, exibir_titulo=False)
+
+
+def renderizar_peticoes(provedor_ia: str, renderizar_resultado_fn):
+    renderizar_redacao_pecas(provedor_ia, renderizar_resultado_fn)
     _renderizar_resposta_pdf(provedor_ia, renderizar_resultado_fn)
 
 
-def _renderizar_resposta_pdf(provedor_ia: str, renderizar_resultado_fn):
+def _renderizar_resposta_pdf(
+    provedor_ia: str,
+    renderizar_resultado_fn,
+    exibir_titulo: bool = True,
+):
     upload_id = st.session_state.setdefault("resposta_pdf_upload_id", 0)
-    st.divider()
-    st.markdown("### 📄 Analisar e responder a uma peça recebida")
+    if exibir_titulo:
+        st.divider()
+        st.markdown("### 📄 Analisar e responder a uma peça recebida")
     st.write(
         "Envie uma petição ou decisão em PDF para extrair o conteúdo, mapear questões "
         "e lacunas, discutir a estratégia e preparar uma minuta de resposta ou recurso."

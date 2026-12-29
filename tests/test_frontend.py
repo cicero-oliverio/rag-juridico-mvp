@@ -355,7 +355,7 @@ class TestTelasStreamlit(unittest.TestCase):
         self.assertTrue(
             any("Inteligência jurídica, em um só lugar." in item.value for item in app.markdown)
         )
-        self.assertTrue(any("Produção jurídica" in item.value for item in app.markdown))
+        self.assertTrue(any("Peças processuais" in item.value for item in app.markdown))
         self.assertTrue(any("Preferências" in item.value for item in app.markdown))
         self.assertTrue(any(botao.label.endswith("Sentenças TJSP") for botao in app.button))
 
@@ -373,9 +373,38 @@ class TestTelasStreamlit(unittest.TestCase):
             app = AppTest.from_file(str(caminho_app), default_timeout=10)
             app.session_state["autenticado"] = True
             app.run()
-            app = self._clicar(app, "⚖️  Petições")
+            app = self._clicar(app, "✍️  Redação de Peças Processuais")
 
         self.assertEqual(app.session_state["menu_idx"], 1)
+        self.assertTrue(any("Gerar Minuta Fundamentada" in botao.label for botao in app.button))
+        self.assertFalse(any("O PDF é enviado ao Gemini para leitura." in item.value for item in app.warning))
+        self.assertEqual(len(app.exception), 0)
+
+    def test_menu_abre_fluxo_de_analise_de_peca_separadamente(self):
+        from pathlib import Path
+
+        import agente
+
+        caminho_app = Path(__file__).resolve().parents[1] / "app.py"
+        with patch.object(
+            agente,
+            "obter_estatisticas_base",
+            return_value={"total_artigos": 2, "diplomas": ["Código de Teste"]},
+        ):
+            app = AppTest.from_file(str(caminho_app), default_timeout=10)
+            app.session_state["autenticado"] = True
+            app.run()
+            app = self._clicar(
+                app,
+                "📄  Analisar e responder a uma peça recebida",
+            )
+
+        self.assertEqual(app.session_state["menu_idx"], 6)
+        self.assertTrue(
+            any("Analisar e responder a uma peça recebida" in item.value for item in app.markdown)
+        )
+        self.assertTrue(any("O PDF é enviado ao Gemini para leitura." in item.value for item in app.warning))
+        self.assertFalse(any("Gerar Minuta Fundamentada" in botao.label for botao in app.button))
         self.assertEqual(len(app.exception), 0)
 
 

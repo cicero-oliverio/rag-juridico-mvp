@@ -7,7 +7,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from dotenv import load_dotenv
 from agente import gerar_docx, obter_estatisticas_base
-from modulos.peticoes import renderizar_peticoes
+from modulos.peticoes import renderizar_analise_resposta_peca, renderizar_redacao_pecas
 from modulos.contratos import renderizar_contratos
 from modulos.pesquisa_acervo import renderizar_pesquisa, renderizar_acervo
 from modulos.analise_decisoes_tjsp import renderizar_analise_decisoes
@@ -136,16 +136,20 @@ with st.sidebar:
 
     OPCOES = [
         "Visão geral",
-        "Petições",
+        "Redação de Peças Processuais",
         "Análise de contratos",
         "Pesquisa jurídica",
         "Acervo legislativo",
         "Sentenças TJSP",
+        "Analisar e responder a uma peça recebida",
     ]
     GRUPOS_MENU = [
         ("Início", [(0, "🏠", "Visão geral")]),
-        ("Produção jurídica", [
-            (1, "⚖️", "Petições"),
+        ("Peças processuais", [
+            (1, "✍️", "Redação de Peças Processuais"),
+            (6, "📄", "Analisar e responder a uma peça recebida"),
+        ]),
+        ("Documentos", [
             (2, "📑", "Análise de contratos"),
         ]),
         ("Pesquisa", [
@@ -238,8 +242,11 @@ if pagina == "Visão geral":
                     key=f"dl_d_{idx}"
                 )
 
-elif pagina == "Petições":
-    renderizar_peticoes(provedor_ia, renderizar_resultado)
+elif pagina == "Redação de Peças Processuais":
+    renderizar_redacao_pecas(provedor_ia, renderizar_resultado)
+
+elif pagina == "Analisar e responder a uma peça recebida":
+    renderizar_analise_resposta_peca(provedor_ia, renderizar_resultado)
 
 elif pagina == "Análise de contratos":
     renderizar_contratos(provedor_ia, renderizar_resultado)
