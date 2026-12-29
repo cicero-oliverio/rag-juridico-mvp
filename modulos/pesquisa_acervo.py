@@ -73,7 +73,7 @@ def renderizar_acervo():
         detalhes = []
     if detalhes:
         st.subheader("🏛️ Diplomas Legislativos na Base")
-        st.dataframe(detalhes, use_container_width=True, hide_index=True)
+        st.table(detalhes, hide_index=True)
 
     st.divider()
     st.subheader("🔎 Busca Direta de Artigos (Sem uso de LLM)")

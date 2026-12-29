@@ -53,8 +53,26 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3 {
     color: var(--ink);
 }
 
+.stApp input::placeholder,
+.stApp textarea::placeholder,
+.stApp [data-baseweb="input"] input::placeholder,
+.stApp [data-baseweb="textarea"] textarea::placeholder {
+    color: #AAB8CA !important;
+    opacity: 1 !important;
+}
+
 .stApp [role="combobox"] {
     color: var(--ink);
+}
+
+.stApp [data-testid="stSelectbox"] [role="group"] {
+    border-color: var(--line) !important;
+    background-color: #152235 !important;
+}
+
+.stApp [data-testid="stSelectbox"] [role="group"] button[aria-label="Open"] {
+    background-color: #24364D !important;
+    color: var(--ink) !important;
 }
 
 section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) {
@@ -78,6 +96,27 @@ section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) butt
 
 [role="option"] {
     color: var(--ink);
+}
+
+[data-testid="stFileUploaderDropzone"] {
+    border-color: var(--line) !important;
+    background-color: var(--surface) !important;
+    color: var(--muted) !important;
+}
+
+[data-testid="stFileUploaderDropzone"] [data-testid="stBaseButton-secondary"] {
+    border-color: var(--line) !important;
+    background-color: #24364D !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stFileUploaderDropzone"] [data-testid="stBaseButton-secondary"] p,
+[data-testid="stFileUploaderDropzone"] [data-testid="stFileUploaderDropzoneInstructions"] {
+    color: var(--muted) !important;
+}
+
+[data-testid="stFileUploaderDropzoneInstructions"] span {
+    color: var(--muted) !important;
 }
 
 .stButton > button,
@@ -145,7 +184,34 @@ section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) butt
     border-color: var(--line);
 }
 
-input::placeholder,
-textarea::placeholder {
-    color: #8798ad;
+[data-testid="stTable"] table,
+[data-testid="stTable"] th,
+[data-testid="stTable"] td {
+    border-color: var(--line) !important;
+    background-color: var(--surface) !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stAlert"] {
+    border-color: var(--line);
+    background-color: var(--surface);
+    color: var(--ink);
+}
+
+pre,
+code {
+    border-color: var(--line);
+    background-color: #152235;
+    color: var(--ink);
+}
+
+.folha-documento {
+    background: #182638;
+    color: var(--ink);
+}
+
+.folha-documento h1,
+.folha-documento h2,
+.folha-documento h3 {
+    color: var(--navy);
 }

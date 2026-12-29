@@ -33,6 +33,7 @@ if css_path.exists():
 
 def verificar_autenticacao() -> bool:
     senha_correta = os.getenv("APP_PASSWORD")
+    cor_subtitulo = "#AAB8CA" if st.session_state["modo_escuro"] else "#64748B"
     if not senha_correta:
         st.error("⚠️ Variável APP_PASSWORD não configurada.")
         st.stop()
@@ -45,7 +46,7 @@ def verificar_autenticacao() -> bool:
         with st.container(border=True):
             st.markdown("<div style='text-align:center; font-size:2.4rem;'>⚖️</div>", unsafe_allow_html=True)
             st.markdown("<h3 style='text-align:center; margin:0;'>LexRAG Workspace</h3>", unsafe_allow_html=True)
-            st.markdown("<p style='text-align:center; color:#64748B; font-size:0.85rem;'>Inteligência Jurídica & Automação Forense</p>", unsafe_allow_html=True)
+            st.markdown(f"<p style='text-align:center; color:{cor_subtitulo}; font-size:0.85rem;'>Inteligência Jurídica & Automação Forense</p>", unsafe_allow_html=True)
             with st.form("form_login"):
                 senha = st.text_input("Senha de acesso", type="password", placeholder="••••••••••••")
                 ok = st.form_submit_button("Entrar no Sistema", type="primary", use_container_width=True)
@@ -76,10 +77,13 @@ except Exception:
 
 def botao_copiar_js(texto: str, key_id: str = "cp"):
     texto_json = json.dumps(texto)
+    fundo_botao = "#24364D" if st.session_state["modo_escuro"] else "#F8FAFC"
+    cor_botao = "#E5EDF7" if st.session_state["modo_escuro"] else "#0F172A"
+    cor_borda = "#34445A" if st.session_state["modo_escuro"] else "#CBD5E1"
     components.html(f"""
     <button id="{key_id}" onclick="copy_{key_id}()" style="
-        width:100%; height:38px; background:#F8FAFC; color:#0F172A;
-        border:1px solid #CBD5E1; border-radius:8px; font-family:sans-serif;
+        width:100%; height:38px; background:{fundo_botao}; color:{cor_botao};
+        border:1px solid {cor_borda}; border-radius:8px; font-family:sans-serif;
         font-size:13px; font-weight:600; cursor:pointer;
     ">📋 Copiar</button>
     <script>
