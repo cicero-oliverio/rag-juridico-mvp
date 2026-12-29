@@ -355,6 +355,28 @@ class TestTelasStreamlit(unittest.TestCase):
         self.assertTrue(
             any("Inteligência jurídica, em um só lugar." in item.value for item in app.markdown)
         )
+        self.assertTrue(any("Produção jurídica" in item.value for item in app.markdown))
+        self.assertTrue(any("Preferências" in item.value for item in app.markdown))
+        self.assertTrue(any(botao.label.endswith("Sentenças TJSP") for botao in app.button))
+
+    def test_menu_navega_para_pagina_selecionada(self):
+        from pathlib import Path
+
+        import agente
+
+        caminho_app = Path(__file__).resolve().parents[1] / "app.py"
+        with patch.object(
+            agente,
+            "obter_estatisticas_base",
+            return_value={"total_artigos": 2, "diplomas": ["Código de Teste"]},
+        ):
+            app = AppTest.from_file(str(caminho_app), default_timeout=10)
+            app.session_state["autenticado"] = True
+            app.run()
+            app = self._clicar(app, "⚖️  Petições")
+
+        self.assertEqual(app.session_state["menu_idx"], 1)
+        self.assertEqual(len(app.exception), 0)
 
 
 if __name__ == "__main__":

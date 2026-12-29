@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
-from streamlit_option_menu import option_menu
 from dotenv import load_dotenv
 from agente import gerar_docx, obter_estatisticas_base
 from modulos.peticoes import renderizar_peticoes
@@ -134,31 +133,48 @@ def renderizar_resultado(registro: dict, prefixo: str):
 with st.sidebar:
     st.markdown("### ⚖️ LexRAG")
     st.caption("Workspace de inteligência jurídica")
-    OPCOES = ["Visão Geral", "Redação de Petições", "Análise de Contratos", "Pesquisa Jurídica", "Acervo Legislativo", "Análise de Sentenças TJSP"]
-    ICONES = ["grid-1x2", "pen", "file-earmark-check", "search", "book", "bar-chart"]
-    cor_icone_menu = "#AAB8CA" if st.session_state["modo_escuro"] else "#64748B"
-    cor_texto_menu = "#D7E1EE" if st.session_state["modo_escuro"] else "#172B4D"
-    fundo_container_menu = "#1B293B" if st.session_state["modo_escuro"] else "transparent"
-    fundo_menu_selecionado = "#2A3C54" if st.session_state["modo_escuro"] else "#EFF6FF"
-    cor_menu_selecionado = "#BFDBFE" if st.session_state["modo_escuro"] else "#1E3A8A"
 
-    escolha = option_menu(
-        menu_title=None,
-        options=OPCOES,
-        icons=ICONES,
-        default_index=st.session_state["menu_idx"],
-        styles={
-            "container": {"padding": "0!important", "background-color": fundo_container_menu},
-            "icon": {"color": cor_icone_menu, "font-size": "15px"},
-            "nav-link": {"color": cor_texto_menu, "font-size": "14px", "text-align": "left", "margin": "3px 0px", "padding": "10px 12px", "border-radius": "8px"},
-            "nav-link-selected": {"background-color": fundo_menu_selecionado, "color": cor_menu_selecionado, "font-weight": "600"},
-        }
+    OPCOES = [
+        "Visão geral",
+        "Petições",
+        "Análise de contratos",
+        "Pesquisa jurídica",
+        "Acervo legislativo",
+        "Sentenças TJSP",
+    ]
+    GRUPOS_MENU = [
+        ("Início", [(0, "🏠", "Visão geral")]),
+        ("Produção jurídica", [
+            (1, "⚖️", "Petições"),
+            (2, "📑", "Análise de contratos"),
+        ]),
+        ("Pesquisa", [
+            (3, "🔎", "Pesquisa jurídica"),
+            (4, "📚", "Acervo legislativo"),
+            (5, "⚖️", "Sentenças TJSP"),
+        ]),
+    ]
+
+    for titulo_grupo, itens in GRUPOS_MENU:
+        st.markdown(
+            f'<div class="sidebar-nav-heading">{titulo_grupo}</div>',
+            unsafe_allow_html=True,
+        )
+        for indice, icone, rotulo in itens:
+            if st.button(
+                f"{icone}  {rotulo}",
+                key=f"nav_page_{indice}",
+                type="primary" if st.session_state["menu_idx"] == indice else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state["menu_idx"] = indice
+
+    st.divider()
+    st.markdown(
+        '<div class="sidebar-nav-heading">Preferências</div>',
+        unsafe_allow_html=True,
     )
-    st.session_state["menu_idx"] = OPCOES.index(escolha)
-
-    st.divider()
     st.toggle("🌙 Modo escuro", key="modo_escuro")
-    st.divider()
     st.caption("MOTOR DE INTELIGÊNCIA")
     provedor_ia = st.selectbox("Motor:", ["Automático (Fallback Inteligente)", "Gemini", "Groq", "NVIDIA NIM", "OpenRouter"], label_visibility="collapsed")
 
@@ -168,7 +184,7 @@ with st.sidebar:
 
 pagina = OPCOES[st.session_state["menu_idx"]]
 
-if pagina == "Visão Geral":
+if pagina == "Visão geral":
     st.markdown("""
     <div class="dashboard-hero">
         <div class="dashboard-eyebrow">LexRAG · Workspace jurídico</div>
@@ -222,17 +238,17 @@ if pagina == "Visão Geral":
                     key=f"dl_d_{idx}"
                 )
 
-elif pagina == "Redação de Petições":
+elif pagina == "Petições":
     renderizar_peticoes(provedor_ia, renderizar_resultado)
 
-elif pagina == "Análise de Contratos":
+elif pagina == "Análise de contratos":
     renderizar_contratos(provedor_ia, renderizar_resultado)
 
-elif pagina == "Pesquisa Jurídica":
+elif pagina == "Pesquisa jurídica":
     renderizar_pesquisa(provedor_ia, renderizar_resultado)
 
-elif pagina == "Acervo Legislativo":
+elif pagina == "Acervo legislativo":
     renderizar_acervo()
 
-elif pagina == "Análise de Sentenças TJSP":
+elif pagina == "Sentenças TJSP":
     renderizar_analise_decisoes()

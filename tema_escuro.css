@@ -126,6 +126,22 @@ section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) butt
     color: var(--ink);
 }
 
+section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {
+    border-color: transparent;
+    background: transparent;
+}
+
+section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover {
+    border-color: var(--line);
+    background: #24364d;
+}
+
+section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+    border-color: #7ba8ff;
+    background: #243b5a;
+    color: #e5edf7;
+}
+
 [data-testid="stTabs"] [role="tab"] {
     color: var(--muted);
 }

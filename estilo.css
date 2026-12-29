@@ -44,6 +44,36 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
     color: var(--muted);
 }
 
+.sidebar-nav-heading {
+    margin: 0.85rem 0 0.35rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+section[data-testid="stSidebar"] [data-testid="stButton"] button {
+    justify-content: flex-start;
+    text-align: left;
+}
+
+section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {
+    border-color: transparent;
+    background: transparent;
+}
+
+section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover {
+    border-color: var(--line);
+    background: var(--canvas);
+}
+
+section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+    border-color: #2563eb;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
 section[data-testid="stSidebar"] input[role="combobox"] {
     min-width: 0;
     padding-left: 0.55rem;
