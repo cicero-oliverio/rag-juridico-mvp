@@ -4,9 +4,12 @@ from unittest.mock import MagicMock, Mock, patch
 
 from jurisprudencia_tjsp import (
     DecisaoTjsp,
+    MAX_IMPORTED_HTML_SIZE_BYTES,
+    MAX_PAGES_PER_SEARCH,
     URL_BANCO_SENTENCAS,
     _criar_sessao_tjsp,
     classificar_resultado,
+    importar_paginas_salvas,
     parsear_decisoes,
     pesquisar_sentencas_tjsp,
     resumir_por,
@@ -53,6 +56,40 @@ class TestJurisprudenciaTjsp(unittest.TestCase):
         )
 
         self.assertEqual(decisoes, [])
+
+    def test_parser_detecta_charset_de_html_salvo_em_bytes(self):
+        html = (
+            '<meta charset="windows-1252">'
+            + _html_resultado("JULGO PROCEDENTE o pedido.")
+        ).encode("windows-1252")
+
+        decisoes = parsear_decisoes(html)
+
+        self.assertEqual(decisoes[0].assunto, "Indenização por dano material")
+        self.assertEqual(decisoes[0].resultado, "Procedente")
+
+    def test_importa_varias_paginas_html_sem_manter_o_conteudo_bruto(self):
+        paginas = [
+            _html_resultado("JULGO PROCEDENTE o pedido.").encode("utf-8"),
+            _html_resultado("JULGO IMPROCEDENTE o pedido.").encode("utf-8"),
+        ]
+
+        decisoes = importar_paginas_salvas(paginas)
+
+        self.assertEqual(len(decisoes), 2)
+        self.assertEqual(
+            [decisao.resultado for decisao in decisoes],
+            ["Procedente", "Improcedente"],
+        )
+        self.assertFalse(any(hasattr(decisao, "texto_decisao") for decisao in decisoes))
+
+    def test_importacao_valida_quantidade_e_tamanho_de_arquivos(self):
+        with self.assertRaisesRegex(ValueError, "ao menos"):
+            importar_paginas_salvas([])
+        with self.assertRaisesRegex(ValueError, str(MAX_PAGES_PER_SEARCH)):
+            importar_paginas_salvas([b""] * (MAX_PAGES_PER_SEARCH + 1))
+        with self.assertRaisesRegex(ValueError, "10 MB"):
+            importar_paginas_salvas([b"x" * (MAX_IMPORTED_HTML_SIZE_BYTES + 1)])
 
     def test_classificacao_considera_expressao_dispositiva_mais_ao_final(self):
         resultado, regra = classificar_resultado(

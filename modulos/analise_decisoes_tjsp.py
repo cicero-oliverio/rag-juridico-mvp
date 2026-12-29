@@ -4,8 +4,10 @@ import requests
 import streamlit as st
 
 from jurisprudencia_tjsp import (
+    MAX_IMPORTED_HTML_SIZE_BYTES,
     MAX_PAGES_PER_SEARCH,
     MIN_GROUP_SAMPLE,
+    importar_paginas_salvas,
     pesquisar_sentencas_tjsp,
     resumir_por,
     resumir_resultados,
@@ -24,7 +26,7 @@ def renderizar_analise_decisoes():
         "Esta ferramenta descreve somente os resultados localizados pela consulta; "
         "não prevê nem recomenda o resultado de um caso. A classificação é automática, "
         "pode falhar e deve ser conferida na fonte oficial. O texto integral não é "
-        "armazenado nem enviado a modelos de IA."
+        "persistido nem enviado a modelos de IA."
     )
     st.caption(
         "Consulta sob demanda, limitada a 5 páginas e a um intervalo máximo de um ano. "
@@ -32,33 +34,44 @@ def renderizar_analise_decisoes():
         f"{MIN_GROUP_SAMPLE} decisões classificáveis no grupo."
     )
 
+    hoje = date.today()
+    valores_iniciais = {
+        "tjsp_tema": "",
+        "tjsp_data_inicio": hoje - timedelta(days=364),
+        "tjsp_data_fim": hoje,
+        "tjsp_paginas": 3,
+    }
+    for chave, valor in valores_iniciais.items():
+        if chave not in st.session_state:
+            st.session_state[chave] = valor
+
     with st.form("form_analise_decisoes_tjsp"):
         tema = st.text_input(
             "Tema ou expressão de pesquisa",
             placeholder="Ex.: atraso na entrega de imóvel, cobrança indevida",
             max_chars=180,
+            key="tjsp_tema",
         )
         coluna_inicio, coluna_fim = st.columns(2)
-        hoje = date.today()
         with coluna_inicio:
             data_inicio = st.date_input(
                 "Data inicial",
-                value=hoje - timedelta(days=364),
                 max_value=hoje,
                 format="DD/MM/YYYY",
+                key="tjsp_data_inicio",
             )
         with coluna_fim:
             data_fim = st.date_input(
                 "Data final",
-                value=hoje,
                 max_value=hoje,
                 format="DD/MM/YYYY",
+                key="tjsp_data_fim",
             )
         paginas = st.slider(
             "Máximo de páginas (até 10 resultados por página)",
             min_value=1,
             max_value=MAX_PAGES_PER_SEARCH,
-            value=3,
+            key="tjsp_paginas",
         )
         consultar = st.form_submit_button(
             "Pesquisar sentenças públicas",
@@ -68,6 +81,7 @@ def renderizar_analise_decisoes():
 
     if consultar:
         st.session_state.pop("decisoes_tjsp", None)
+        st.session_state["tjsp_import_html_expandido"] = False
         try:
             with st.spinner("Consultando o Banco de Sentenças do TJSP..."):
                 decisoes = pesquisar_sentencas_tjsp(
@@ -80,10 +94,65 @@ def renderizar_analise_decisoes():
                 "tema": tema.strip(),
                 "data_inicio": data_inicio.strftime("%d/%m/%Y"),
                 "data_fim": data_fim.strftime("%d/%m/%Y"),
+                "fonte": "Consulta direta ao TJSP",
                 "decisoes": decisoes,
             }
         except (ValueError, RuntimeError, requests.RequestException) as erro:
             st.error(f"Não foi possível concluir a consulta: {erro}")
+            if isinstance(erro, requests.RequestException):
+                st.session_state["tjsp_import_html_expandido"] = True
+
+    with st.expander(
+        "Importar páginas HTML do TJSP (alternativa no Streamlit Cloud)",
+        expanded=st.session_state.get("tjsp_import_html_expandido", False),
+    ):
+        st.markdown(
+            "No [Banco de Sentenças do TJSP](https://esaj.tjsp.jus.br/cjpg/), "
+            "faça a pesquisa com os mesmos critérios, salve cada página de resultados "
+            "em formato HTML e envie os arquivos abaixo. É possível importar até "
+            f"{MAX_PAGES_PER_SEARCH} páginas."
+        )
+        st.caption(
+            "Os arquivos são processados pelo servidor do Streamlit Cloud em memória. "
+            f"Cada arquivo pode ter até {MAX_IMPORTED_HTML_SIZE_BYTES // (1024 * 1024)} MB. "
+            "O app mantém apenas os metadados e a classificação na sessão; não grava "
+            "o HTML em armazenamento nem envia decisões a modelos de IA."
+        )
+        arquivos_html = st.file_uploader(
+            "Páginas de resultados salvas do TJSP",
+            type=["html", "htm"],
+            accept_multiple_files=True,
+            key="tjsp_arquivos_html",
+            max_upload_size=MAX_IMPORTED_HTML_SIZE_BYTES // (1024 * 1024),
+        )
+        if st.button("Analisar páginas HTML importadas", key="tjsp_importar_html"):
+            st.session_state.pop("decisoes_tjsp", None)
+            if not arquivos_html:
+                st.warning("Selecione ao menos um arquivo HTML do TJSP.")
+            else:
+                try:
+                    decisoes_importadas = importar_paginas_salvas(
+                        [arquivo.getvalue() for arquivo in arquivos_html]
+                    )
+                    st.session_state["decisoes_tjsp"] = {
+                        "tema": st.session_state["tjsp_tema"].strip()
+                        or "Consulta importada do TJSP",
+                        "data_inicio": st.session_state["tjsp_data_inicio"].strftime(
+                            "%d/%m/%Y"
+                        ),
+                        "data_fim": st.session_state["tjsp_data_fim"].strftime(
+                            "%d/%m/%Y"
+                        ),
+                        "fonte": f"HTML importado ({len(arquivos_html)} página(s))",
+                        "decisoes": decisoes_importadas,
+                    }
+                    st.session_state["tjsp_import_html_expandido"] = False
+                    st.success(
+                        f"{len(decisoes_importadas)} resultado(s) extraído(s) "
+                        f"de {len(arquivos_html)} página(s) HTML."
+                    )
+                except (ValueError, RuntimeError) as erro:
+                    st.error(f"Não foi possível ler os arquivos HTML: {erro}")
 
     pesquisa = st.session_state.get("decisoes_tjsp")
     if not pesquisa:
@@ -96,7 +165,7 @@ def renderizar_analise_decisoes():
     st.caption(
         f"Consulta: **{pesquisa['tema']}** · "
         f"{pesquisa['data_inicio']} a {pesquisa['data_fim']} · "
-        f"{len(decisoes)} resultado(s) carregado(s)"
+        f"{len(decisoes)} resultado(s) carregado(s) · {pesquisa['fonte']}"
     )
     if not decisoes:
         st.info("A consulta não retornou sentenças para os critérios informados.")

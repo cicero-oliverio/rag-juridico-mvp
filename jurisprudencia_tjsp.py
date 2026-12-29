@@ -16,6 +16,7 @@ from urllib3.util.retry import Retry
 
 URL_BANCO_SENTENCAS = "https://esaj.tjsp.jus.br/cjpg/"
 MAX_PAGES_PER_SEARCH = 5
+MAX_IMPORTED_HTML_SIZE_BYTES = 10 * 1024 * 1024
 # The portal counts both dates; a 365-day difference is rejected as over one year.
 MAX_PERIOD_DAYS = 364
 MIN_GROUP_SAMPLE = 20
@@ -124,7 +125,7 @@ def _parsear_registro(linha_registro: Tag) -> DecisaoTjsp | None:
     )
 
 
-def parsear_decisoes(html: str) -> list[DecisaoTjsp]:
+def parsear_decisoes(html: str | bytes) -> list[DecisaoTjsp]:
     soup = BeautifulSoup(html, "html.parser")
     container = soup.find(id="divDadosResultado")
     if container is None:
@@ -139,6 +140,20 @@ def parsear_decisoes(html: str) -> list[DecisaoTjsp]:
         if decisao is None:
             raise RuntimeError("O portal do TJSP mudou a estrutura de um resultado.")
         decisoes.append(decisao)
+    return decisoes
+
+
+def importar_paginas_salvas(paginas_html: list[bytes]) -> list[DecisaoTjsp]:
+    if not paginas_html:
+        raise ValueError("Selecione ao menos uma página HTML do TJSP.")
+    if len(paginas_html) > MAX_PAGES_PER_SEARCH:
+        raise ValueError(f"É possível importar no máximo {MAX_PAGES_PER_SEARCH} páginas.")
+
+    decisoes = []
+    for conteudo in paginas_html:
+        if len(conteudo) > MAX_IMPORTED_HTML_SIZE_BYTES:
+            raise ValueError("Cada arquivo HTML deve ter no máximo 10 MB.")
+        decisoes.extend(parsear_decisoes(conteudo))
     return decisoes
 
 

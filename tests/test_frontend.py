@@ -2,6 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
+import requests
 from streamlit.testing.v1 import AppTest
 
 os.environ.update({
@@ -101,6 +102,31 @@ class TestTelasStreamlit(unittest.TestCase):
         self.assertTrue(
             any("Informe o tema da pesquisa." in erro.value for erro in app.error)
         )
+        self.assertEqual(len(app.exception), 0)
+
+    def test_importacao_manual_sem_arquivo_mostra_aviso(self):
+        app = self._rodar(_render_analise_decisoes)
+        app = self._clicar(app, "Analisar páginas HTML importadas")
+
+        self.assertIn(
+            "Selecione ao menos um arquivo HTML do TJSP.",
+            [aviso.value for aviso in app.warning],
+        )
+        self.assertEqual(len(app.exception), 0)
+
+    def test_falha_tls_expande_alternativa_de_importacao_html(self):
+        from modulos import analise_decisoes_tjsp
+
+        with patch.object(
+            analise_decisoes_tjsp,
+            "pesquisar_sentencas_tjsp",
+            side_effect=requests.exceptions.SSLError("TLS encerrado"),
+        ):
+            app = self._rodar(_render_analise_decisoes)
+            app.text_input[0].set_value("pensão")
+            app = self._clicar(app, "Pesquisar sentenças públicas")
+
+        self.assertTrue(any("TLS encerrado" in erro.value for erro in app.error))
         self.assertEqual(len(app.exception), 0)
 
     def test_tela_acervo_exibe_busca_direta_sem_chamar_servicos_reais(self):
