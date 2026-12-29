@@ -149,15 +149,18 @@ class TestTelasStreamlit(unittest.TestCase):
         app = self._rodar(_render_peticoes)
 
         self.assertTrue(
-            any("O PDF é enviado ao Gemini para leitura." in aviso.value for aviso in app.warning)
+            any("Antes de enviar:" in item.value for item in app.markdown)
         )
+        self.assertTrue(
+            any("Detalhes sobre privacidade, provedores e armazenamento" in item.label for item in app.expander)
+        )
+        self.assertFalse(any("Limpar documento e análise" in botao.label for botao in app.button))
         app = self._clicar(app, "📥 Extrair texto do PDF")
 
         self.assertIn(
             "Anexe um PDF antes de iniciar a leitura.",
             [aviso.value for aviso in app.warning],
         )
-        app = self._clicar(app, "🧹 Limpar documento e análise")
         self.assertEqual(len(app.exception), 0)
 
     def test_tela_resposta_pdf_renderiza_analise_e_chat(self):
@@ -377,7 +380,7 @@ class TestTelasStreamlit(unittest.TestCase):
 
         self.assertEqual(app.session_state["menu_idx"], 1)
         self.assertTrue(any("Gerar Minuta Fundamentada" in botao.label for botao in app.button))
-        self.assertFalse(any("O PDF é enviado ao Gemini para leitura." in item.value for item in app.warning))
+        self.assertFalse(any("Antes de enviar:" in item.value for item in app.markdown))
         self.assertEqual(len(app.exception), 0)
 
     def test_menu_abre_fluxo_de_analise_de_peca_separadamente(self):
@@ -403,7 +406,7 @@ class TestTelasStreamlit(unittest.TestCase):
         self.assertTrue(
             any("Analisar e responder a uma peça recebida" in item.value for item in app.markdown)
         )
-        self.assertTrue(any("O PDF é enviado ao Gemini para leitura." in item.value for item in app.warning))
+        self.assertTrue(any("Antes de enviar:" in item.value for item in app.markdown))
         self.assertFalse(any("Gerar Minuta Fundamentada" in botao.label for botao in app.button))
         self.assertEqual(len(app.exception), 0)
 

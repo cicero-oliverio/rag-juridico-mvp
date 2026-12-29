@@ -126,30 +126,41 @@ def _renderizar_resposta_pdf(
         "Envie uma petição ou decisão em PDF para extrair o conteúdo, mapear questões "
         "e lacunas, discutir a estratégia e preparar uma minuta de resposta ou recurso."
     )
-    st.warning(
-        "O PDF é enviado ao Gemini para leitura. O texto extraído poderá ser enviado aos "
-        "provedores de IA configurados (Gemini, Groq, NVIDIA NIM e/ou OpenRouter) durante "
-        "a análise, o chat e a redação, conforme o fallback. No modo automático, Groq é "
-        "tentado por último e seus modelos GPT-OSS são cobrados por token; selecionar Groq "
-        "como motor faz a chamada primeiro. Termos de busca e embeddings "
-        "derivados são enviados ao Supabase para consultar a base legal; o PDF e o texto "
-        "integral não são gravados no Supabase. O conteúdo é mantido na sessão do Streamlit. "
-        "Minutas geradas permanecem no histórico da sessão. Não envie documentos sem autorização."
+    st.markdown(
+        '<div class="privacy-notice"><strong>Antes de enviar:</strong> o PDF vai ao '
+        'Gemini para extração. O texto extraído pode ser enviado a outros provedores '
+        "de IA para análise e elaboração da minuta.</div>",
+        unsafe_allow_html=True,
     )
+    with st.expander("Detalhes sobre privacidade, provedores e armazenamento"):
+        st.markdown(
+            "O PDF é enviado ao Gemini para leitura. O texto extraído poderá ser enviado "
+            "aos provedores configurados (Gemini, Groq, NVIDIA NIM e/ou OpenRouter) durante "
+            "a análise, o chat e a redação, conforme o fallback. No modo automático, Groq "
+            "é tentado por último; seus modelos GPT-OSS são cobrados por token. Selecionar "
+            "Groq como motor faz a chamada primeiro.\n\n"
+            "Termos de busca e embeddings derivados são enviados ao Supabase para consultar "
+            "a base legal. O PDF e o texto integral não são gravados no Supabase. O conteúdo "
+            "fica na sessão do Streamlit, e as minutas geradas permanecem no histórico da "
+            "sessão. Não envie documentos sem autorização."
+        )
 
-    if st.button("🧹 Limpar documento e análise", key="resposta_pdf_limpar"):
-        for chave in list(st.session_state):
-            if chave.startswith("resposta_pdf_") and chave != "resposta_pdf_upload_id":
-                st.session_state.pop(chave, None)
-        st.session_state["resposta_pdf_upload_id"] = upload_id + 1
-        st.rerun()
+    with st.container(border=True):
+        st.markdown("#### 1. Envie o documento")
+        arquivo = st.file_uploader(
+            "Petição, decisão ou outro documento processual em PDF",
+            type=["pdf"],
+            max_upload_size=MAX_PDF_SIZE_BYTES // (1024 * 1024),
+            key=f"resposta_pdf_upload_{upload_id}",
+        )
+        if arquivo is not None or st.session_state.get("resposta_pdf_texto"):
+            if st.button("🧹 Limpar documento e análise", key="resposta_pdf_limpar"):
+                for chave in list(st.session_state):
+                    if chave.startswith("resposta_pdf_") and chave != "resposta_pdf_upload_id":
+                        st.session_state.pop(chave, None)
+                st.session_state["resposta_pdf_upload_id"] = upload_id + 1
+                st.rerun()
 
-    arquivo = st.file_uploader(
-        "Petição, decisão ou outro documento processual em PDF",
-        type=["pdf"],
-        max_upload_size=MAX_PDF_SIZE_BYTES // (1024 * 1024),
-        key=f"resposta_pdf_upload_{upload_id}",
-    )
     hash_arquivo = (
         hashlib.sha256(arquivo.getvalue()).hexdigest()
         if arquivo is not None
@@ -158,11 +169,20 @@ def _renderizar_resposta_pdf(
     hash_para_consentimento = hash_arquivo or st.session_state.get(
         "resposta_pdf_hash_fonte"
     )
-    consentimento = st.checkbox(
-        "Autorizo o envio deste documento aos serviços de IA descritos acima.",
-        key=f"resposta_pdf_consentimento_{hash_para_consentimento or 'sem_arquivo'}",
-    )
-    if st.button("📥 Extrair texto do PDF", key="resposta_pdf_extrair"):
+    with st.container(border=True):
+        st.markdown("#### 2. Autorize o processamento")
+        consentimento = st.checkbox(
+            "Autorizo o envio do PDF ao Gemini e do texto extraído aos provedores de IA para análise e redação.",
+            key=f"resposta_pdf_consentimento_{hash_para_consentimento or 'sem_arquivo'}",
+        )
+        extrair_documento = st.button(
+            "📥 Extrair texto do PDF",
+            key="resposta_pdf_extrair",
+            type="primary",
+            use_container_width=True,
+        )
+
+    if extrair_documento:
         if arquivo is None:
             st.warning("Anexe um PDF antes de iniciar a leitura.")
         elif not consentimento:

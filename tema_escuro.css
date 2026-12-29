@@ -160,6 +160,13 @@ section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
     color: var(--gold);
 }
 
+.privacy-notice {
+    border-color: #5f5132;
+    border-left-color: var(--gold);
+    background: #292719;
+    color: #eadfbf;
+}
+
 .metric-box {
     border-color: var(--line);
     background: var(--surface);

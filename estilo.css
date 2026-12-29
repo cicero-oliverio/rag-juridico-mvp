@@ -280,6 +280,18 @@ section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) butt
     line-height: 1.65;
 }
 
+.privacy-notice {
+    margin: 0 0 1rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid #ead8af;
+    border-left: 4px solid #c18a3b;
+    border-radius: 10px;
+    background: #fffaf0;
+    color: #5b4926;
+    font-size: 0.88rem;
+    line-height: 1.55;
+}
+
 .empty-preview {
     padding: 4rem 2rem;
     border: 1.5px dashed #cbd5e1;
