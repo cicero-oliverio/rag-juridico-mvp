@@ -84,9 +84,18 @@ GEMINI_API_KEY_2=
 GROQ_API_KEY=
 NVIDIA_API_KEY=
 OPENROUTER_API_KEY=
+
+# Modelos alternativos (opcionais; sobrescrevem os padrões do código)
+GEMINI_TEXT_MODEL=gemini-3.5-flash-lite
+GROQ_MODEL_JSON=openai/gpt-oss-20b
+GROQ_MODEL_TEXT=openai/gpt-oss-120b
+NVIDIA_MODEL=nvidia/llama-3.3-nemotron-super-49b-v1.5
+OPENROUTER_MODEL=google/gemma-4-31b-it:free
 ```
 
 O `.env` está listado no `.gitignore`. **Não publique nem versione chaves ou senhas.** No GitHub Actions, configure os segredos necessários em **Settings → Secrets and variables → Actions**.
+
+No fallback automático, Gemini e OpenRouter são tentados antes de NVIDIA NIM e Groq. Os modelos GPT-OSS da Groq têm cobrança por token; a Groq só será chamada automaticamente se os provedores anteriores falharem, ou primeiro se for escolhida explicitamente como motor.
 
 ### 2. Configuração do Supabase
 

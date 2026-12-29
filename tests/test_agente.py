@@ -122,9 +122,91 @@ class TestFallbackProvedor(unittest.TestCase):
 
         self.assertEqual(
             resultado,
-            ("resposta do Groq", "Groq (llama-3.3-70b-versatile)"),
+            ("resposta do Groq", "Groq (openai/gpt-oss-120b)"),
         )
         cliente_openai.chat.completions.create.assert_called_once()
+
+    def test_groq_escolhe_modelo_compatível_com_json_ou_redação(self):
+        cliente_openai = Mock()
+        cliente_openai.chat.completions.create.return_value.choices = [
+            Mock(message=Mock(content="resposta"))
+        ]
+        variaveis = {
+            "GEMINI_API_KEY": "",
+            "GEMINI_API_KEY_2": "",
+            "GROQ_API_KEY": "groq-test",
+            "NVIDIA_API_KEY": "",
+            "OPENROUTER_API_KEY": "",
+        }
+
+        with (
+            patch.dict(os.environ, variaveis),
+            patch("agente.OpenAI", return_value=cliente_openai),
+        ):
+            agente.chamar_llm_com_fallback("prompt JSON", "Gemini", exigir_json=True)
+            agente.chamar_llm_com_fallback("prompt texto", "Gemini")
+
+        chamadas = cliente_openai.chat.completions.create.call_args_list
+        self.assertEqual(chamadas[0].kwargs["model"], "openai/gpt-oss-20b")
+        self.assertEqual(
+            chamadas[0].kwargs["response_format"],
+            {"type": "json_object"},
+        )
+        self.assertEqual(chamadas[1].kwargs["model"], "openai/gpt-oss-120b")
+
+    def test_openrouter_gratuito_precede_groq_pago_no_fallback_automatico(self):
+        cliente_openrouter = Mock()
+        cliente_openrouter.chat.completions.create.return_value.choices = [
+            Mock(message=Mock(content='{"areas": ["Civel"]}'))
+        ]
+        variaveis = {
+            "GEMINI_API_KEY": "",
+            "GEMINI_API_KEY_2": "",
+            "GROQ_API_KEY": "groq-test",
+            "NVIDIA_API_KEY": "",
+            "OPENROUTER_API_KEY": "openrouter-test",
+        }
+
+        with (
+            patch.dict(os.environ, variaveis),
+            patch("agente.OpenAI", return_value=cliente_openrouter) as criar_cliente,
+        ):
+            resposta, _ = agente.chamar_llm_com_fallback(
+                "prompt JSON",
+                "Gemini",
+                exigir_json=True,
+            )
+
+        self.assertEqual(resposta, '{"areas": ["Civel"]}')
+        self.assertEqual(criar_cliente.call_count, 1)
+        chamada = cliente_openrouter.chat.completions.create.call_args.kwargs
+        self.assertEqual(chamada["model"], "google/gemma-4-31b-it:free")
+        self.assertEqual(chamada["response_format"], {"type": "json_object"})
+
+    def test_nvidia_usa_modelo_nim_ativo(self):
+        cliente_openai = Mock()
+        cliente_openai.chat.completions.create.return_value.choices = [
+            Mock(message=Mock(content="resposta NIM"))
+        ]
+        variaveis = {
+            "GEMINI_API_KEY": "",
+            "GEMINI_API_KEY_2": "",
+            "GROQ_API_KEY": "",
+            "NVIDIA_API_KEY": "nvidia-test",
+            "OPENROUTER_API_KEY": "",
+        }
+
+        with (
+            patch.dict(os.environ, variaveis),
+            patch("agente.OpenAI", return_value=cliente_openai),
+        ):
+            resposta, modelo = agente.chamar_llm_com_fallback("prompt", "Gemini")
+
+        self.assertEqual(resposta, "resposta NIM")
+        self.assertEqual(
+            modelo,
+            "NVIDIA NIM (nvidia/llama-3.3-nemotron-super-49b-v1.5)",
+        )
 
 
 class TestChatPeca(unittest.TestCase):

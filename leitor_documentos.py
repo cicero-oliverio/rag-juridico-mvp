@@ -39,7 +39,7 @@ def extrair_texto_multimodal(file_bytes: bytes, mime_type: str) -> str:
         try:
             client = genai.Client(api_key=chave)
             resp = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
+                model=os.getenv("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite"),
                 contents=[
                     types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
                     prompt_extracao

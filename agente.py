@@ -112,7 +112,7 @@ def extrair_json(texto: str):
         return {}
 
 def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: bool = False, temperatura: float = 0.2) -> tuple[str, str]:
-    ordem_provedores = ["Gemini", "Groq", "NVIDIA NIM", "OpenRouter"]
+    ordem_provedores = ["Gemini", "OpenRouter", "NVIDIA NIM", "Groq"]
     if provedor_preferido in ordem_provedores:
         ordem_provedores.remove(provedor_preferido)
         ordem_provedores.insert(0, provedor_preferido)
@@ -131,7 +131,7 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
                             cfg.response_mime_type = "application/json"
                             cfg.response_schema = PlanejamentoJuridico
                         resp = client.models.generate_content(
-                            model="gemini-3.5-flash-lite",
+                            model=os.getenv("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite"),
                             contents=prompt,
                             config=cfg
                         )
@@ -146,7 +146,10 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
                 if not api_key:
                     continue
                 client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
-                modelo = "llama-3.1-8b-instant" if exigir_json else "llama-3.3-70b-versatile"
+                modelo = os.getenv(
+                    "GROQ_MODEL_JSON" if exigir_json else "GROQ_MODEL_TEXT",
+                    "openai/gpt-oss-20b" if exigir_json else "openai/gpt-oss-120b",
+                )
                 kwargs = {
                     "model": modelo,
                     "messages": [{"role": "user", "content": prompt}],
@@ -164,7 +167,10 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
                 if not api_key:
                     continue
                 client = OpenAI(api_key=api_key, base_url="https://integrate.api.nvidia.com/v1")
-                modelo = "meta/llama-3.3-70b-instruct"
+                modelo = os.getenv(
+                    "NVIDIA_MODEL",
+                    "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+                )
                 resp = client.chat.completions.create(
                     model=modelo,
                     messages=[{"role": "user", "content": prompt}],
@@ -180,12 +186,18 @@ def chamar_llm_com_fallback(prompt: str, provedor_preferido: str, exigir_json: b
                 if not api_key:
                     continue
                 client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
-                modelo = "meta-llama/llama-3.3-70b-instruct:free"
-                resp = client.chat.completions.create(
-                    model=modelo,
-                    messages=[{"role": "user", "content": prompt}],
-                    temperature=temperatura
+                modelo = os.getenv(
+                    "OPENROUTER_MODEL",
+                    "google/gemma-4-31b-it:free",
                 )
+                kwargs = {
+                    "model": modelo,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": temperatura,
+                }
+                if exigir_json:
+                    kwargs["response_format"] = {"type": "json_object"}
+                resp = client.chat.completions.create(**kwargs)
                 texto = resp.choices[0].message.content
                 if texto:
                     return texto, f"OpenRouter ({modelo})"

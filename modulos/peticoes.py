@@ -111,7 +111,9 @@ def _renderizar_resposta_pdf(provedor_ia: str, renderizar_resultado_fn):
     st.warning(
         "O PDF é enviado ao Gemini para leitura. O texto extraído poderá ser enviado aos "
         "provedores de IA configurados (Gemini, Groq, NVIDIA NIM e/ou OpenRouter) durante "
-        "a análise, o chat e a redação, conforme o fallback. Termos de busca e embeddings "
+        "a análise, o chat e a redação, conforme o fallback. No modo automático, Groq é "
+        "tentado por último e seus modelos GPT-OSS são cobrados por token; selecionar Groq "
+        "como motor faz a chamada primeiro. Termos de busca e embeddings "
         "derivados são enviados ao Supabase para consultar a base legal; o PDF e o texto "
         "integral não são gravados no Supabase. O conteúdo é mantido na sessão do Streamlit. "
         "Minutas geradas permanecem no histórico da sessão. Não envie documentos sem autorização."
