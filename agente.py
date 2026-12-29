@@ -236,8 +236,14 @@ def responder_chat_peca(
         f"DOCUMENTO RECEBIDO:\n{texto_documento}\n\n"
         f"ANÁLISE INICIAL:\n{analise}\n\n"
         f"HISTÓRICO DA CONVERSA:\n{historico or '(sem mensagens anteriores)'}\n\n"
-        "Responda à última mensagem do usuário e, se ele pedir ajustes, apresente uma "
-        "versão consolidada da estratégia revisada e as informações ainda pendentes."
+        "Responda sempre em português, com estes três títulos visíveis:\n"
+        "## Resposta direta\n"
+        "## Estratégia consolidada para a minuta\n"
+        "## Pontos que ainda precisam de confirmação\n"
+        "A estratégia deve incorporar explicitamente os pedidos de ajuste do usuário e "
+        "preservar instruções anteriores que não tenham sido substituídas. Diferencie "
+        "fatos do documento, informações do usuário e hipóteses; não afirme que uma "
+        "alteração foi aplicada se ela não estiver refletida na estratégia consolidada."
     )
     return chamar_llm_com_fallback(prompt, provedor_ia, temperatura=0.2)
 

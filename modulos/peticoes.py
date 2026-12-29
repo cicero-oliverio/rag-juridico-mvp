@@ -170,6 +170,7 @@ def _renderizar_resposta_pdf(provedor_ia: str, renderizar_resultado_fn):
                     "resposta_pdf_artigos",
                     "resposta_pdf_motor",
                     "resposta_pdf_conversa",
+                    "resposta_pdf_estrategia_atualizada",
                     "resposta_pdf_minuta",
                     "resposta_pdf_orientacoes",
                 ):
@@ -241,6 +242,7 @@ def _renderizar_resposta_pdf(provedor_ia: str, renderizar_resultado_fn):
             "resposta_pdf_artigos",
             "resposta_pdf_motor",
             "resposta_pdf_conversa",
+            "resposta_pdf_estrategia_atualizada",
             "resposta_pdf_minuta",
         ):
             st.session_state.pop(chave, None)
@@ -260,6 +262,7 @@ def _renderizar_resposta_pdf(provedor_ia: str, renderizar_resultado_fn):
                 "resposta_pdf_artigos",
                 "resposta_pdf_motor",
                 "resposta_pdf_conversa",
+                "resposta_pdf_estrategia_atualizada",
                 "resposta_pdf_minuta",
             ):
                 st.session_state.pop(chave, None)
@@ -313,6 +316,10 @@ def _renderizar_resposta_pdf(provedor_ia: str, renderizar_resultado_fn):
             st.write(artigo.get("texto_oficial", ""))
 
     st.markdown("#### Ajustar a estratégia pelo chat")
+    st.caption(
+        "A resposta aparecerá nesta conversa. A estratégia consolidada mais recente "
+        "será incluída na minuta quando você a gerar."
+    )
     for mensagem in st.session_state["resposta_pdf_conversa"]:
         with st.chat_message(mensagem["role"]):
             st.markdown(mensagem["content"])
@@ -331,23 +338,35 @@ def _renderizar_resposta_pdf(provedor_ia: str, renderizar_resultado_fn):
         if not consentimento:
             st.warning("Confirme a autorização de envio aos serviços de IA para continuar.")
         else:
-            try:
-                with st.spinner("Atualizando a análise..."):
-                    resposta, _ = responder_chat_peca(
-                        texto_documento,
-                        analise,
-                        conversa_enviada,
-                        tipo_peca,
-                        polo,
-                        provedor_ia,
-                    )
-                st.session_state["resposta_pdf_conversa"] = [
-                    *conversa_enviada,
-                    {"role": "assistant", "content": resposta},
-                ]
-                st.rerun()
-            except (RuntimeError, ValueError) as erro:
-                st.error(f"Não foi possível atualizar a estratégia: {erro}")
+            st.session_state["resposta_pdf_conversa"] = conversa_enviada
+            with st.chat_message("user"):
+                st.markdown(mensagem_usuario)
+            with st.chat_message("assistant"):
+                try:
+                    with st.spinner("Preparando resposta e estratégia consolidada..."):
+                        resposta, motor_chat = responder_chat_peca(
+                            texto_documento,
+                            analise,
+                            conversa_enviada,
+                            tipo_peca,
+                            polo,
+                            provedor_ia,
+                        )
+                    st.markdown(resposta)
+                    st.caption(f"Modelo: {motor_chat}")
+                    st.session_state["resposta_pdf_conversa"] = [
+                        *conversa_enviada,
+                        {"role": "assistant", "content": resposta},
+                    ]
+                    st.session_state["resposta_pdf_estrategia_atualizada"] = resposta
+                except (RuntimeError, ValueError) as erro:
+                    st.error(f"Não foi possível atualizar a estratégia: {erro}")
+
+    estrategia_atualizada = st.session_state.get("resposta_pdf_estrategia_atualizada")
+    if estrategia_atualizada:
+        with st.container(border=True):
+            st.markdown("#### Estratégia consolidada que será usada na minuta")
+            st.markdown(estrategia_atualizada)
 
     orientacoes = st.text_area(
         "Fatos adicionais e orientações para a minuta",
@@ -371,6 +390,8 @@ def _renderizar_resposta_pdf(provedor_ia: str, renderizar_resultado_fn):
             contexto_minuta = (
                 f"DOCUMENTO PROCESSUAL RECEBIDO:\n{texto_documento}\n\n"
                 f"ANÁLISE E ESTRATÉGIA INICIAL:\n{analise}\n\n"
+                f"ESTRATÉGIA CONSOLIDADA MAIS RECENTE DO CHAT:\n"
+                f"{estrategia_atualizada or '(nenhuma revisão pelo chat)'}\n\n"
                 f"AJUSTES DISCUTIDOS NO CHAT:\n{conversa_formatada or '(nenhum)'}\n\n"
                 f"FATOS ADICIONAIS E ORIENTAÇÕES DO USUÁRIO:\n{orientacoes or '(nenhum)'}"
             )

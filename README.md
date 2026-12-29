@@ -31,7 +31,7 @@ O menu lateral da aplicação oferece:
 
 Na análise de contratos, são aceitos arquivos **PDF, DOCX, PNG, JPG/JPEG e WEBP**. DOCX é extraído localmente; PDFs e imagens são enviados ao Gemini para transcrição. No fluxo de resposta a peças, aceita-se um PDF de até 20 MB e texto extraído de até 60.000 caracteres; a pessoa usuária precisa autorizar o envio antes da leitura. O conteúdo extraído pode ser enviado aos provedores de IA configurados durante análise, chat e redação. Termos de busca e embeddings derivados vão ao Supabase para recuperar legislação; o PDF e seu texto integral não são gravados lá. O fluxo mantém conteúdo e minutas no estado da sessão; o botão **Limpar documento e análise** remove o documento/análise, mas preserva minutas geradas no histórico da sessão.
 
-O fluxo de resposta permite revisar o texto extraído, escolher área, tipo de peça e polo representado, gerar uma análise inicial com legislação recuperada, conversar para ajustar a estratégia e, por fim, criar uma minuta de resposta ou recurso. Prazos, cabimento, fatos, provas e citações devem ser confirmados nos autos por profissional habilitado.
+O fluxo de resposta permite revisar o texto extraído, escolher área, tipo de peça e polo representado, gerar uma análise inicial com legislação recuperada, conversar para ajustar a estratégia e, por fim, criar uma minuta de resposta ou recurso. Cada mensagem do chat exibe uma resposta imediata e uma estratégia consolidada; a versão mais recente é incluída na minuta seguinte. Prazos, cabimento, fatos, provas e citações devem ser confirmados nos autos por profissional habilitado.
 
 ## 🧭 Como funciona
 

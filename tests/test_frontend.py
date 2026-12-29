@@ -30,11 +30,11 @@ def _render_peticoes_com_analise_pdf():
     import streamlit as st
     from modulos.peticoes import renderizar_peticoes
 
-    st.session_state["historico"] = []
-    st.session_state["texto_peticao"] = ""
     texto = "Conteúdo processual para teste."
     hash_documento = "hash-de-teste"
-    st.session_state.update({
+    valores_iniciais = {
+        "historico": [],
+        "texto_peticao": "",
         "resposta_pdf_upload_id": 0,
         "resposta_pdf_texto": texto,
         "resposta_pdf_hash_fonte": hash_documento,
@@ -52,7 +52,9 @@ def _render_peticoes_com_analise_pdf():
         "resposta_pdf_artigos": [{"diploma": "Código", "texto_oficial": "Artigo."}],
         "resposta_pdf_motor": "Gemini",
         "resposta_pdf_conversa": [],
-    })
+    }
+    for chave, valor in valores_iniciais.items():
+        st.session_state.setdefault(chave, valor)
     renderizar_peticoes("Automático (Fallback Inteligente)", lambda *_: None)
 
 
@@ -164,6 +166,56 @@ class TestTelasStreamlit(unittest.TestCase):
         self.assertTrue(
             any("Análise preliminar de teste." in item.value for item in app.markdown)
         )
+        self.assertEqual(len(app.exception), 0)
+
+    def test_chat_exibe_resposta_e_atualiza_estrategia_na_mesma_interacao(self):
+        from modulos import peticoes
+
+        resposta = (
+            "## Resposta direta\nConsidere o documento juntado.\n\n"
+            "## Estratégia consolidada para a minuta\nImpugnar o fundamento X.\n\n"
+            "## Pontos que ainda precisam de confirmação\nConferir as datas dos autos."
+        )
+        with patch.object(
+            peticoes,
+            "responder_chat_peca",
+            return_value=(resposta, "Groq (openai/gpt-oss-120b)"),
+        ) as responder:
+            app = self._rodar(_render_peticoes_com_analise_pdf)
+            app.chat_input[0].set_value("Inclua o documento juntado.")
+            app.run()
+
+        self.assertIn(resposta, app.session_state["resposta_pdf_estrategia_atualizada"])
+        self.assertEqual(
+            app.session_state["resposta_pdf_conversa"][-1],
+            {"role": "assistant", "content": resposta},
+        )
+        self.assertTrue(any("Estratégia consolidada que será usada na minuta" in item.value for item in app.markdown))
+        responder.assert_called_once()
+        self.assertEqual(len(app.exception), 0)
+
+    def test_minuta_recebe_estrategia_consolidada_do_chat(self):
+        from modulos import peticoes
+
+        plano = {"areas": ["Civel"]}
+        artigos = [{"chunk_id": "art-1", "texto_oficial": "Norma."}]
+        estrategia = "Impugnar o fundamento X e requerer a produção de prova Y."
+        app = AppTest.from_function(
+            _render_peticoes_com_analise_pdf,
+            default_timeout=10,
+        )
+        app.session_state["resposta_pdf_estrategia_atualizada"] = estrategia
+        app.run()
+
+        with patch.object(
+            peticoes,
+            "executar_fluxo_juridico",
+            return_value=(plano, artigos, "Minuta de resposta", "Gemini"),
+        ) as gerar:
+            app = self._clicar(app, "📝 Gerar minuta de resposta ou recurso")
+
+        self.assertIn("ESTRATÉGIA CONSOLIDADA MAIS RECENTE DO CHAT", gerar.call_args.args[0])
+        self.assertIn(estrategia, gerar.call_args.args[0])
         self.assertEqual(len(app.exception), 0)
 
     def test_analise_pdf_nao_chama_ia_sem_consentimento(self):
