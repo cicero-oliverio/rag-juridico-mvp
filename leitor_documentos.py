@@ -4,6 +4,10 @@ from docx import Document
 from google import genai
 from google.genai import types
 
+MAX_PDF_SIZE_BYTES = 20 * 1024 * 1024
+MAX_EXTRACTED_TEXT_CHARS = 60_000
+
+
 def extrair_texto_docx(file_bytes: bytes) -> str:
     doc = Document(io.BytesIO(file_bytes))
     partes = []
@@ -23,9 +27,11 @@ def extrair_texto_multimodal(file_bytes: bytes, mime_type: str) -> str:
         raise ValueError("Chave GEMINI_API_KEY necessária para leitura de PDF e Imagens.")
 
     prompt_extracao = (
-        "Transcreva integralmente e com máxima fidelidade o conteúdo jurídico deste documento ou imagem de contrato. "
-        "Preserve numeração de cláusulas, parágrafos, valores, datas, nomes das partes, prazos e condições de rescisão/multa. "
-        "Não resuma nem omita cláusulas."
+        "Transcreva integralmente e com máxima fidelidade o conteúdo deste documento jurídico. "
+        "Preserve endereçamento, número do processo, nomes e posições das partes, títulos, "
+        "numeração, parágrafos, citações legais, fatos, pedidos, decisões, valores, datas, "
+        "prazos, cláusulas e assinaturas. Não resuma, não complete trechos ausentes e não "
+        "omita conteúdo; marque como [ilegível] qualquer trecho que não consiga ler."
     )
 
     ultimo_erro = None
@@ -47,6 +53,17 @@ def extrair_texto_multimodal(file_bytes: bytes, mime_type: str) -> str:
             continue
 
     raise RuntimeError(f"Não foi possível ler o arquivo via Gemini Multimodal: {ultimo_erro}")
+
+
+def extrair_texto_pdf(file_bytes: bytes) -> str:
+    if not file_bytes:
+        raise ValueError("O arquivo PDF está vazio.")
+    if len(file_bytes) > MAX_PDF_SIZE_BYTES:
+        raise ValueError("O PDF deve ter no máximo 20 MB.")
+    if b"%PDF-" not in file_bytes[:1024]:
+        raise ValueError("O arquivo enviado não parece ser um PDF válido.")
+    return extrair_texto_multimodal(file_bytes, "application/pdf")
+
 
 def processar_arquivo_enviado(uploaded_file) -> str:
     nome = uploaded_file.name.lower()

@@ -26,6 +26,74 @@ def _render_peticoes():
     renderizar_peticoes("Automático (Fallback Inteligente)", lambda *_: None)
 
 
+def _render_peticoes_com_analise_pdf():
+    import streamlit as st
+    from modulos.peticoes import renderizar_peticoes
+
+    st.session_state["historico"] = []
+    st.session_state["texto_peticao"] = ""
+    texto = "Conteúdo processual para teste."
+    hash_documento = "hash-de-teste"
+    st.session_state.update({
+        "resposta_pdf_upload_id": 0,
+        "resposta_pdf_texto": texto,
+        "resposta_pdf_hash_fonte": hash_documento,
+        "resposta_pdf_hash_consentido": hash_documento,
+        f"resposta_pdf_consentimento_{hash_documento}": True,
+        "resposta_pdf_polo": "Autor / Requerente",
+        "resposta_pdf_contexto_analise": (
+            texto,
+            "Automática (IA detecta)",
+            "Contestação",
+            "Autor / Requerente",
+        ),
+        "resposta_pdf_analise": "Análise preliminar de teste.",
+        "resposta_pdf_plano": {"areas": ["Civel"]},
+        "resposta_pdf_artigos": [{"diploma": "Código", "texto_oficial": "Artigo."}],
+        "resposta_pdf_motor": "Gemini",
+        "resposta_pdf_conversa": [],
+    })
+    renderizar_peticoes("Automático (Fallback Inteligente)", lambda *_: None)
+
+
+def _render_peticoes_pdf_sem_consentimento():
+    import streamlit as st
+    from modulos.peticoes import renderizar_peticoes
+
+    st.session_state["historico"] = []
+    st.session_state["texto_peticao"] = ""
+    texto = "Conteúdo processual para teste."
+    hash_documento = "hash-de-teste"
+    st.session_state.update({
+        "resposta_pdf_upload_id": 0,
+        "resposta_pdf_texto": texto,
+        "resposta_pdf_hash_fonte": hash_documento,
+        "resposta_pdf_hash_consentido": "",
+        f"resposta_pdf_consentimento_{hash_documento}": False,
+        "resposta_pdf_polo": "Réu / Requerido",
+    })
+    renderizar_peticoes("Automático (Fallback Inteligente)", lambda *_: None)
+
+
+def _render_peticoes_pdf_autorizado():
+    import streamlit as st
+    from modulos.peticoes import renderizar_peticoes
+
+    st.session_state["historico"] = []
+    st.session_state["texto_peticao"] = ""
+    texto = "Conteúdo processual para teste."
+    hash_documento = "hash-de-teste"
+    st.session_state.update({
+        "resposta_pdf_upload_id": 0,
+        "resposta_pdf_texto": texto,
+        "resposta_pdf_hash_fonte": hash_documento,
+        "resposta_pdf_hash_consentido": hash_documento,
+        f"resposta_pdf_consentimento_{hash_documento}": True,
+        "resposta_pdf_polo": "Réu / Requerido",
+    })
+    renderizar_peticoes("Automático (Fallback Inteligente)", lambda *_: None)
+
+
 def _render_contratos():
     import streamlit as st
     from modulos.contratos import renderizar_contratos
@@ -72,6 +140,69 @@ class TestTelasStreamlit(unittest.TestCase):
         self.assertIn(
             "Descreva os fatos do caso antes de gerar.",
             [aviso.value for aviso in app.warning],
+        )
+        self.assertEqual(len(app.exception), 0)
+
+    def test_fluxo_resposta_pdf_exige_anexo_e_exibe_aviso_de_privacidade(self):
+        app = self._rodar(_render_peticoes)
+
+        self.assertTrue(
+            any("O PDF é enviado ao Gemini para leitura." in aviso.value for aviso in app.warning)
+        )
+        app = self._clicar(app, "📥 Extrair texto do PDF")
+
+        self.assertIn(
+            "Anexe um PDF antes de iniciar a leitura.",
+            [aviso.value for aviso in app.warning],
+        )
+        app = self._clicar(app, "🧹 Limpar documento e análise")
+        self.assertEqual(len(app.exception), 0)
+
+    def test_tela_resposta_pdf_renderiza_analise_e_chat(self):
+        app = self._rodar(_render_peticoes_com_analise_pdf)
+
+        self.assertTrue(
+            any("Análise preliminar de teste." in item.value for item in app.markdown)
+        )
+        self.assertEqual(len(app.exception), 0)
+
+    def test_analise_pdf_nao_chama_ia_sem_consentimento(self):
+        from modulos import peticoes
+
+        with patch.object(peticoes, "executar_fluxo_juridico") as executar:
+            app = self._rodar(_render_peticoes_pdf_sem_consentimento)
+            app = self._clicar(app, "⚖️ Analisar documento e estratégia")
+
+        self.assertIn(
+            "Confirme a autorização de envio aos serviços de IA para continuar.",
+            [aviso.value for aviso in app.warning],
+        )
+        executar.assert_not_called()
+        self.assertEqual(len(app.exception), 0)
+
+    def test_analise_pdf_recupera_estrategia_e_exibe_resultado(self):
+        from modulos import peticoes
+
+        plano = {"areas": ["Civel"]}
+        artigos = [{"diploma": "Código", "texto_oficial": "Artigo aplicável"}]
+        with patch.object(
+            peticoes,
+            "executar_fluxo_juridico",
+            return_value=(plano, artigos, "Estratégia inicial.", "Gemini"),
+        ) as executar:
+            app = self._rodar(_render_peticoes_pdf_autorizado)
+            app = self._clicar(app, "⚖️ Analisar documento e estratégia")
+
+        self.assertTrue(
+            any("Estratégia inicial." in item.value for item in app.markdown)
+        )
+        executar.assert_called_once_with(
+            "Conteúdo processual para teste.",
+            "Automática (IA detecta)",
+            "Parecer de Enquadramento",
+            "Contestação",
+            "Réu / Requerido",
+            "Automático (Fallback Inteligente)",
         )
         self.assertEqual(len(app.exception), 0)
 

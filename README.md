@@ -23,13 +23,15 @@ O menu lateral da aplicação oferece:
 | Área | Descrição |
 | --- | --- |
 | **Visão Geral** | Métricas da base legislativa e histórico da sessão atual. |
-| **Redação de Petições** | Gera minutas a partir dos fatos informados e de artigos recuperados da base. |
+| **Redação de Petições** | Gera minutas a partir dos fatos informados e da base legal; também analisa PDFs processuais, permite revisar a estratégia via chat e prepara respostas ou recursos. |
 | **Análise de Contratos** | Extrai conteúdo de arquivos ou texto colado e auxilia na identificação de riscos e omissões. |
 | **Pesquisa Jurídica** | Pesquisa artigos e produz um parecer de enquadramento com base no acervo. |
 | **Acervo Legislativo** | Lista os diplomas indexados e permite busca direta por artigos, sem geração de texto por LLM. |
 | **Análise de Sentenças TJSP** | Consulta sob demanda o Banco de Sentenças público e exibe contagens descritivas por tema, magistrado e vara. |
 
-Na análise de contratos, são aceitos arquivos **PDF, DOCX, PNG, JPG/JPEG e WEBP**. DOCX é extraído localmente; PDFs e imagens são enviados ao Gemini para transcrição.
+Na análise de contratos, são aceitos arquivos **PDF, DOCX, PNG, JPG/JPEG e WEBP**. DOCX é extraído localmente; PDFs e imagens são enviados ao Gemini para transcrição. No fluxo de resposta a peças, aceita-se um PDF de até 20 MB e texto extraído de até 60.000 caracteres; a pessoa usuária precisa autorizar o envio antes da leitura. O conteúdo extraído pode ser enviado aos provedores de IA configurados durante análise, chat e redação. Termos de busca e embeddings derivados vão ao Supabase para recuperar legislação; o PDF e seu texto integral não são gravados lá. O fluxo mantém conteúdo e minutas no estado da sessão; o botão **Limpar documento e análise** remove o documento/análise, mas preserva minutas geradas no histórico da sessão.
+
+O fluxo de resposta permite revisar o texto extraído, escolher área, tipo de peça e polo representado, gerar uma análise inicial com legislação recuperada, conversar para ajustar a estratégia e, por fim, criar uma minuta de resposta ou recurso. Prazos, cabimento, fatos, provas e citações devem ser confirmados nos autos por profissional habilitado.
 
 ## 🧭 Como funciona
 

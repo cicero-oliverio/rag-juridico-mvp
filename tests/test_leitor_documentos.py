@@ -5,6 +5,8 @@ from unittest.mock import Mock, patch
 
 from docx import Document
 
+from leitor_documentos import MAX_PDF_SIZE_BYTES
+
 os.environ.update({
     "GEMINI_API_KEY": "test-key",
     "GEMINI_API_KEY_2": "",
@@ -46,7 +48,7 @@ class TestLeitorDocumentos(unittest.TestCase):
     def test_pdf_e_enviado_com_mime_type_correto(self):
         arquivo = Mock(name="contrato.PDF")
         arquivo.name = "contrato.PDF"
-        arquivo.getvalue.return_value = b"conteudo-pdf"
+        arquivo.getvalue.return_value = b"%PDF-1.7\nconteudo-pdf"
 
         with patch.object(
             leitor_documentos,
@@ -56,7 +58,28 @@ class TestLeitorDocumentos(unittest.TestCase):
             resultado = leitor_documentos.processar_arquivo_enviado(arquivo)
 
         self.assertEqual(resultado, "texto do PDF")
-        extrair.assert_called_once_with(b"conteudo-pdf", "application/pdf")
+        extrair.assert_called_once_with(b"%PDF-1.7\nconteudo-pdf", "application/pdf")
+
+    def test_pdf_rejeita_arquivo_invalido_vazio_e_maior_que_o_limite(self):
+        for conteudo in (
+            b"",
+            b"nao e pdf",
+            b"%PDF-1.7\n" + b"x" * MAX_PDF_SIZE_BYTES,
+        ):
+            with self.subTest(tamanho=len(conteudo)):
+                with self.assertRaises(ValueError):
+                    leitor_documentos.extrair_texto_pdf(conteudo)
+
+    def test_pdf_valido_chama_extrator_multimodal(self):
+        with patch.object(
+            leitor_documentos,
+            "extrair_texto_multimodal",
+            return_value="texto do PDF",
+        ) as extrair:
+            resultado = leitor_documentos.extrair_texto_pdf(b"%PDF-1.7\nconteudo")
+
+        self.assertEqual(resultado, "texto do PDF")
+        extrair.assert_called_once_with(b"%PDF-1.7\nconteudo", "application/pdf")
 
     def test_imagens_sao_enviadas_com_mime_type_correspondente(self):
         formatos = {
