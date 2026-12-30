@@ -171,25 +171,59 @@ def renderizar_analise_decisoes():
         st.info("A consulta não retornou sentenças para os critérios informados.")
         return
 
+    comarcas_disp = sorted({d.comarca.strip() or "Não informada" for d in decisoes})
+    resultados_disp = sorted({d.resultado for d in decisoes})
+    fc1, fc2 = st.columns(2)
+    with fc1:
+        filtro_comarcas = st.multiselect(
+            "Filtrar por comarca:",
+            options=comarcas_disp,
+            default=[],
+            placeholder="Todas as comarcas",
+            key="tjsp_filtro_comarca",
+        )
+    with fc2:
+        filtro_resultados = st.multiselect(
+            "Filtrar por resultado:",
+            options=resultados_disp,
+            default=[],
+            placeholder="Todos os resultados",
+            key="tjsp_filtro_resultado",
+        )
+
+    decisoes_filtradas = [
+        d for d in decisoes
+        if (not filtro_comarcas or (d.comarca.strip() or "Não informada") in filtro_comarcas)
+        and (not filtro_resultados or d.resultado in filtro_resultados)
+    ]
+    if not decisoes_filtradas:
+        st.info("Nenhuma decisão corresponde aos filtros selecionados.")
+        return
+
     classificaveis = sum(
-        decisao.resultado != "Não identificado" for decisao in decisoes
+        decisao.resultado != "Não identificado" for decisao in decisoes_filtradas
     )
     metricas = st.columns(3)
-    metricas[0].metric("Sentenças localizadas", len(decisoes))
+    metricas[0].metric("Sentenças exibidas", len(decisoes_filtradas))
     metricas[1].metric("Classificadas", classificaveis)
-    metricas[2].metric("Sem classificação", len(decisoes) - classificaveis)
+    metricas[2].metric("Sem classificação", len(decisoes_filtradas) - classificaveis)
 
+    resumo_geral = resumir_resultados(decisoes_filtradas)
     st.subheader("Distribuição geral do tema consultado")
-    st.dataframe(resumir_resultados(decisoes), use_container_width=True, hide_index=True)
+    st.bar_chart(
+        {item["Resultado"]: item["Quantidade"] for item in resumo_geral},
+        horizontal=True,
+    )
+    st.dataframe(resumo_geral, use_container_width=True, hide_index=True)
 
     aba_magistrados, aba_varas = st.tabs(["Por magistrado", "Por vara"])
     with aba_magistrados:
-        st.dataframe(resumir_por(decisoes, "magistrado"), use_container_width=True, hide_index=True)
+        st.dataframe(resumir_por(decisoes_filtradas, "magistrado"), use_container_width=True, hide_index=True)
     with aba_varas:
-        st.dataframe(resumir_por(decisoes, "vara"), use_container_width=True, hide_index=True)
+        st.dataframe(resumir_por(decisoes_filtradas, "vara"), use_container_width=True, hide_index=True)
 
     with st.expander("Ver metadados e classificação de cada resultado"):
-        for indice, decisao in enumerate(decisoes, start=1):
+        for indice, decisao in enumerate(decisoes_filtradas, start=1):
             st.markdown(f"**Resultado {indice} — {decisao.resultado}**")
             st.caption(
                 f"Magistrado: {decisao.magistrado or 'Não informado'} · "
@@ -203,5 +237,5 @@ def renderizar_analise_decisoes():
                 f"Assunto: {decisao.assunto or 'Não informado'} · "
                 f"Regra: {decisao.regra_classificacao or 'Nenhuma regra identificada'}"
             )
-            if indice < len(decisoes):
+            if indice < len(decisoes_filtradas):
                 st.divider()

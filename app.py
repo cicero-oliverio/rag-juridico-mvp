@@ -13,6 +13,9 @@ from modulos.peticoes import renderizar_analise_resposta_peca, renderizar_redaca
 from modulos.contratos import renderizar_contratos
 from modulos.pesquisa_acervo import renderizar_pesquisa, renderizar_acervo
 from modulos.analise_decisoes_tjsp import renderizar_analise_decisoes
+from modulos.calculadoras import renderizar_calculadoras
+from modulos.consulta_processos import renderizar_consulta_datajud
+from modulos.casos import renderizar_casos
 
 load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 
@@ -81,6 +84,9 @@ SLUGS_MENU = [
     "acervo",
     "tjsp",
     "resposta-peca",
+    "calculadoras",
+    "datajud",
+    "casos",
 ]
 SLUG_PARA_INDICE = {slug: idx for idx, slug in enumerate(SLUGS_MENU)}
 
@@ -284,20 +290,28 @@ with st.sidebar:
         "Acervo legislativo",
         "Sentenças TJSP",
         "Analisar e responder a uma peça recebida",
+        "Calculadoras jurídicas",
+        "Consulta DataJud (CNJ)",
+        "Meus casos",
     ]
     GRUPOS_MENU = [
-        ("Início", [(0, "🏠", "Visão geral")]),
+        ("Início", [
+            (0, "🏠", "Visão geral"),
+            (9, "🗂️", "Meus casos"),
+        ]),
         ("Peças processuais", [
             (1, "✍️", "Redação de Peças Processuais"),
             (6, "📄", "Analisar e responder a uma peça recebida"),
         ]),
         ("Documentos", [
             (2, "📑", "Análise de contratos"),
+            (7, "🧮", "Calculadoras jurídicas"),
         ]),
         ("Pesquisa", [
             (3, "🔎", "Pesquisa jurídica"),
             (4, "📚", "Acervo legislativo"),
             (5, "⚖️", "Sentenças TJSP"),
+            (8, "🏛️", "Consulta DataJud (CNJ)"),
         ]),
     ]
 
@@ -409,3 +423,12 @@ elif pagina == "Acervo legislativo":
 
 elif pagina == "Sentenças TJSP":
     renderizar_analise_decisoes()
+
+elif pagina == "Calculadoras jurídicas":
+    renderizar_calculadoras()
+
+elif pagina == "Consulta DataJud (CNJ)":
+    renderizar_consulta_datajud()
+
+elif pagina == "Meus casos":
+    renderizar_casos()
