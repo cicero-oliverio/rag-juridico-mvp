@@ -180,13 +180,13 @@ def renderizar_analise_decisoes():
     metricas[2].metric("Sem classificação", len(decisoes) - classificaveis)
 
     st.subheader("Distribuição geral do tema consultado")
-    st.table(resumir_resultados(decisoes))
+    st.dataframe(resumir_resultados(decisoes), use_container_width=True, hide_index=True)
 
     aba_magistrados, aba_varas = st.tabs(["Por magistrado", "Por vara"])
     with aba_magistrados:
-        st.table(resumir_por(decisoes, "magistrado"))
+        st.dataframe(resumir_por(decisoes, "magistrado"), use_container_width=True, hide_index=True)
     with aba_varas:
-        st.table(resumir_por(decisoes, "vara"))
+        st.dataframe(resumir_por(decisoes, "vara"), use_container_width=True, hide_index=True)
 
     with st.expander("Ver metadados e classificação de cada resultado"):
         for indice, decisao in enumerate(decisoes, start=1):

@@ -72,7 +72,7 @@ def processar_arquivo_enviado(uploaded_file) -> str:
     if nome.endswith(".docx"):
         return extrair_texto_docx(file_bytes)
     elif nome.endswith(".pdf"):
-        return extrair_texto_multimodal(file_bytes, "application/pdf")
+        return extrair_texto_pdf(file_bytes)
     elif nome.endswith(".png"):
         return extrair_texto_multimodal(file_bytes, "image/png")
     elif nome.endswith((".jpg", ".jpeg")):

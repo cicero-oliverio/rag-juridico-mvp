@@ -53,6 +53,10 @@ def renderizar_pesquisa(provedor_ia: str, renderizar_resultado_fn):
     if "ultimo_pesq" in st.session_state:
         renderizar_resultado_fn(st.session_state["ultimo_pesq"], "pesquisa")
 
+@st.cache_data(ttl=600)
+def carregar_tabela_acervo():
+    return obter_detalhes_acervo()
+
 def renderizar_acervo():
     st.markdown("""
     <div class="saas-hero">
@@ -62,18 +66,14 @@ def renderizar_acervo():
     </div>
     """, unsafe_allow_html=True)
 
-    @st.cache_data(ttl=600)
-    def carregar_tabela():
-        return obter_detalhes_acervo()
-
     try:
-        detalhes = carregar_tabela()
+        detalhes = carregar_tabela_acervo()
     except Exception as erro:
         st.error(f"Não foi possível carregar o acervo legislativo: {erro}")
         detalhes = []
     if detalhes:
         st.subheader("🏛️ Diplomas Legislativos na Base")
-        st.table(detalhes, hide_index=True)
+        st.dataframe(detalhes, use_container_width=True, hide_index=True)
 
     st.divider()
     st.subheader("🔎 Busca Direta de Artigos (Sem uso de LLM)")

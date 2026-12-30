@@ -190,18 +190,6 @@ section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
     color: var(--muted);
 }
 
-.folha-documento {
-    border-color: var(--line);
-    background: #f8fafc;
-    color: #26374d;
-}
-
-.folha-documento h1,
-.folha-documento h2,
-.folha-documento h3 {
-    color: #142b4a;
-}
-
 [data-testid="stDataFrame"],
 [data-testid="stTable"] {
     border-color: var(--line);

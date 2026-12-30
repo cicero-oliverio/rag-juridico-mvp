@@ -205,10 +205,11 @@ def fatiar_por_artigos(texto: str, diploma: str, numero_lei: str, areas: list[st
     salvar_artigo()
     return list(chunks_dict.values())
 
-def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
+def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20, max_retries: int = 3):
     global ai_client, indice_chave
     total = len(chunks)
     i = 0
+    tentativas = 0
     while i < total:
         lote = chunks[i:i + batch_size]
         textos = [item["conteudo_embedding"] for item in lote]
@@ -225,6 +226,7 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
             supabase.table("artigos_lei").upsert(lote, on_conflict="chunk_id").execute()
             print(f"   -> {min(i + batch_size, total)}/{total} artigos sincronizados.")
             i += batch_size
+            tentativas = 0
             time.sleep(13)  # Mantém abaixo de 100 req/min no Free Tier
         except Exception as e:
             erro_str = str(e)
@@ -242,7 +244,12 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20):
                         "novamente após a renovação da cota. Os artigos já sincronizados "
                         "serão ignorados."
                     ) from e
-            print(f"   [Aviso] Aguardando 60s para retomar lote {i}...")
+            tentativas += 1
+            if tentativas >= max_retries:
+                raise RuntimeError(
+                    f"Falha persistente ao sincronizar o lote {i} após {max_retries} tentativas: {erro_str[:220]}"
+                ) from e
+            print(f"   [Aviso] Tentativa {tentativas}/{max_retries}. Aguardando 60s para retomar lote {i}...")
             time.sleep(60)
 
 if __name__ == "__main__":

@@ -60,6 +60,14 @@ class TestLeitorDocumentos(unittest.TestCase):
         self.assertEqual(resultado, "texto do PDF")
         extrair.assert_called_once_with(b"%PDF-1.7\nconteudo-pdf", "application/pdf")
 
+    def test_processar_arquivo_enviado_rejeita_pdf_invalido(self):
+        arquivo = Mock(name="falso.pdf")
+        arquivo.name = "falso.pdf"
+        arquivo.getvalue.return_value = b"nao e um pdf"
+
+        with self.assertRaises(ValueError):
+            leitor_documentos.processar_arquivo_enviado(arquivo)
+
     def test_pdf_rejeita_arquivo_invalido_vazio_e_maior_que_o_limite(self):
         for conteudo in (
             b"",

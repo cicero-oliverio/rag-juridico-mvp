@@ -18,23 +18,18 @@ load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 
 logger = logging.getLogger(__name__)
 
+ESTRUTURA_CONTESTACAO = (
+    "I. Endereçamento e qualificação\n"
+    "II. Síntese da demanda e delimitação dos fatos controvertidos\n"
+    "III. Preliminares cabíveis, sem presumir fatos não informados\n"
+    "IV. Mérito e impugnação específica dos argumentos\n"
+    "V. Provas e requerimentos\n"
+    "VI. Pedidos, local, data e assinatura"
+)
+
 ESTRUTURAS_PECAS = {
-    "Contestação": (
-        "I. Endereçamento e qualificação\n"
-        "II. Síntese da demanda e delimitação dos fatos controvertidos\n"
-        "III. Preliminares cabíveis, sem presumir fatos não informados\n"
-        "IV. Mérito e impugnação específica dos argumentos\n"
-        "V. Provas e requerimentos\n"
-        "VI. Pedidos, local, data e assinatura"
-    ),
-    "Contestação / Defesa": (
-        "I. Endereçamento e qualificação\n"
-        "II. Síntese da demanda e delimitação dos fatos controvertidos\n"
-        "III. Preliminares cabíveis, sem presumir fatos não informados\n"
-        "IV. Mérito e impugnação específica dos argumentos\n"
-        "V. Provas e requerimentos\n"
-        "VI. Pedidos, local, data e assinatura"
-    ),
+    "Contestação": ESTRUTURA_CONTESTACAO,
+    "Contestação / Defesa": ESTRUTURA_CONTESTACAO,
     "Réplica": (
         "I. Endereçamento e identificação do processo\n"
         "II. Síntese da contestação\n"

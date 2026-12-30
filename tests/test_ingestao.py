@@ -125,6 +125,25 @@ class TestIngestaoHtml(unittest.TestCase):
             ):
                 ingestao.gerar_embeddings_e_salvar([{"conteudo_embedding": "Artigo de teste"}])
 
+    def test_erro_persistente_interrompe_apos_limite_de_tentativas(self):
+        client = Mock()
+        client.models.embed_content.side_effect = RuntimeError("erro 500 persistente")
+
+        with (
+            patch.object(ingestao, "ai_client", client),
+            patch.object(ingestao, "chaves_gemini", ["test-key"]),
+            patch.object(ingestao, "indice_chave", 0),
+            patch.object(ingestao.time, "sleep") as dormir,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "após 3 tentativas"):
+                ingestao.gerar_embeddings_e_salvar(
+                    [{"conteudo_embedding": "Artigo de teste"}],
+                    max_retries=3,
+                )
+
+        self.assertEqual(client.models.embed_content.call_count, 3)
+        self.assertEqual(dormir.call_args_list, [call(60), call(60)])
+
 
 if __name__ == "__main__":
     unittest.main()

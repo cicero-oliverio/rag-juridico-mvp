@@ -24,11 +24,21 @@ st.set_page_config(
 if "modo_escuro" not in st.session_state:
     st.session_state["modo_escuro"] = False
 
-css_path = Path(__file__).parent / "estilo.css"
-if css_path.exists():
-    css = css_path.read_text()
-    if st.session_state["modo_escuro"]:
-        css += "\n" + (Path(__file__).parent / "tema_escuro.css").read_text()
+@st.cache_data
+def carregar_css(modo_escuro: bool) -> str:
+    base_dir = Path(__file__).parent
+    css_path = base_dir / "estilo.css"
+    if not css_path.exists():
+        return ""
+    css = css_path.read_text(encoding="utf-8")
+    if modo_escuro:
+        tema_path = base_dir / "tema_escuro.css"
+        if tema_path.exists():
+            css += "\n" + tema_path.read_text(encoding="utf-8")
+    return css
+
+css = carregar_css(st.session_state["modo_escuro"])
+if css:
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 def verificar_autenticacao() -> bool:
@@ -171,7 +181,9 @@ with st.sidebar:
                 type="primary" if st.session_state["menu_idx"] == indice else "secondary",
                 use_container_width=True,
             ):
-                st.session_state["menu_idx"] = indice
+                if st.session_state["menu_idx"] != indice:
+                    st.session_state["menu_idx"] = indice
+                    st.rerun()
 
     st.divider()
     st.markdown(
