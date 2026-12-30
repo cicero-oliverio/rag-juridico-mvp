@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -129,6 +129,11 @@ def consultar_partes_tjsp_esaj(
         resposta.raise_for_status()
         if urlparse(resposta.url).hostname != HOST_ESAJ_TJSP:
             raise RuntimeError("A consulta do e-SAJ redirecionou para um endereço inesperado.")
+        numero_retorno = parse_qs(urlparse(resposta.url).query).get(
+            "processo.numero", [""]
+        )[0]
+        if numero_retorno != numero_formatado:
+            raise RuntimeError("O e-SAJ não confirmou o número CNJ consultado.")
 
     partes = _extrair_partes(resposta.text)
     return {

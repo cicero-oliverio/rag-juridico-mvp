@@ -141,11 +141,29 @@ class TestTelasStreamlit(unittest.TestCase):
         botao.click()
         return app.run()
 
-    def test_consulta_partes_esaj_exibe_dados_publicos_sem_datajud(self):
+    def test_consulta_datajud_carrega_partes_tjsp_automaticamente_na_aba_dados(self):
         from modulos import consulta_processos
 
-        resposta = {
+        numero = "1008699-51.2022.8.26.0564"
+        processo = {
             "numero_cnj": "1008699-51.2022.8.26.0564",
+            "encontrado": True,
+            "tribunal": "TJSP",
+            "tribunal_alias": "api_publica_tjsp",
+            "grau": "G1",
+            "data_ajuizamento": "2022-04-08",
+            "ultima_atualizacao": "2023-12-19 10:00:00",
+            "sistema": "SAJ",
+            "formato": "Eletrônico",
+            "movimentos": [],
+            "classe": "Consignação em Pagamento",
+            "orgao_julgador": "5ª Vara Cível",
+            "id": "TJSP_G1_10086995120228260564",
+            "assuntos": [],
+            "assuntos_detalhados": [],
+        }
+        consulta_esaj = {
+            "numero_cnj": numero,
             "numero_digitos": "10086995120228260564",
             "partes": [
                 {
@@ -158,18 +176,65 @@ class TestTelasStreamlit(unittest.TestCase):
         }
         with patch.object(
             consulta_processos,
+            "consultar_processo_datajud",
+            return_value=processo,
+        ) as consultar_datajud, patch.object(
+            consulta_processos,
             "consultar_partes_tjsp_esaj",
-            return_value=resposta,
-        ) as consultar:
+            return_value=consulta_esaj,
+        ) as consultar_esaj:
             app = self._rodar(_render_consulta_processos)
-            app.text_input[0].set_value("1008699-51.2022.8.26.0564")
-            app = self._clicar(app, "Consultar partes no e-SAJ (somente TJSP)")
+            app.text_input[0].set_value(numero)
+            app = self._clicar(app, "🔎 Consultar no DataJud")
 
-        consultar.assert_called_once_with("1008699-51.2022.8.26.0564")
+        consultar_datajud.assert_called_once()
+        consultar_esaj.assert_called_once_with(numero)
         self.assertTrue(
-            any("Partes localizadas no e-SAJ do TJSP" in item.value for item in app.subheader)
+            any("Partes (cadastro público do e-SAJ/TJSP)" in item.value for item in app.markdown)
         )
         self.assertEqual(app.dataframe[0].value.iloc[0]["Parte"], "Parte de teste")
+        self.assertEqual(len(app.exception), 0)
+
+    def test_falha_do_esaj_preserva_resultado_datajud_e_oferece_tentativa(self):
+        from modulos import consulta_processos
+
+        processo = {
+            "numero_cnj": "1008699-51.2022.8.26.0564",
+            "encontrado": True,
+            "tribunal": "TJSP",
+            "tribunal_alias": "api_publica_tjsp",
+            "grau": "G1",
+            "data_ajuizamento": "2022-04-08",
+            "ultima_atualizacao": "2023-12-19 10:00:00",
+            "sistema": "SAJ",
+            "formato": "Eletrônico",
+            "movimentos": [],
+            "classe": "Consignação em Pagamento",
+            "orgao_julgador": "5ª Vara Cível",
+            "id": "TJSP_G1_10086995120228260564",
+            "assuntos": [],
+            "assuntos_detalhados": [],
+        }
+        with patch.object(
+            consulta_processos,
+            "consultar_processo_datajud",
+            return_value=processo,
+        ), patch.object(
+            consulta_processos,
+            "consultar_partes_tjsp_esaj",
+            side_effect=RuntimeError("portal indisponível"),
+        ):
+            app = self._rodar(_render_consulta_processos)
+            app.text_input[0].set_value(processo["numero_cnj"])
+            app = self._clicar(app, "🔎 Consultar no DataJud")
+
+        self.assertTrue(any("Processo localizado" in item.value for item in app.success))
+        self.assertTrue(
+            any("portal indisponível" in item.value for item in app.warning)
+        )
+        self.assertTrue(
+            any("Tentar novamente buscar as partes" in button.label for button in app.button)
+        )
         self.assertEqual(len(app.exception), 0)
 
     def test_tela_peticoes_valida_relato_vazio(self):

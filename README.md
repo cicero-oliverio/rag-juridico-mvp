@@ -28,7 +28,7 @@ O menu lateral da aplicação oferece:
 | **Pesquisa Jurídica** | Pesquisa artigos e produz um parecer de enquadramento com base no acervo. |
 | **Acervo Legislativo** | Lista os diplomas indexados e permite busca direta por artigos, sem geração de texto por LLM. |
 | **Análise de Sentenças TJSP** | Consulta sob demanda o Banco de Sentenças público e exibe contagens descritivas por tema, magistrado e vara. |
-| **Consulta Processual DataJud** | Consulta metadados e movimentações públicas do CNJ; para processos do TJSP, permite consultar as partes no e-SAJ oficial. |
+| **Consulta Processual DataJud** | Consulta metadados e movimentações públicas do CNJ e, para processos do TJSP, busca automaticamente as partes no e-SAJ oficial. |
 
 Na análise de contratos, são aceitos arquivos **PDF, DOCX, PNG, JPG/JPEG e WEBP**. DOCX é extraído localmente; PDFs e imagens são enviados ao Gemini para transcrição. No fluxo de resposta a peças, aceita-se um PDF de até 20 MB e texto extraído de até 60.000 caracteres; a pessoa usuária precisa autorizar o envio antes da leitura. O conteúdo extraído pode ser enviado aos provedores de IA configurados durante análise, chat e redação. Termos de busca e embeddings derivados vão ao Supabase para recuperar legislação; o PDF e seu texto integral não são gravados lá. O fluxo mantém conteúdo e minutas no estado da sessão; o botão **Limpar documento e análise** remove o documento/análise, mas preserva minutas geradas no histórico da sessão.
 

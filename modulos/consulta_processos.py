@@ -40,12 +40,27 @@ def _formatar_valor_codigo(nome: str, codigo) -> str:
     return nome
 
 
+def _consultar_e_guardar_partes_tjsp(numero_cnj: str) -> None:
+    digitos = normalizar_numero_cnj(numero_cnj)
+    st.session_state.pop("ultimo_esaj_tjsp", None)
+    st.session_state.pop("erro_esaj_tjsp", None)
+    try:
+        with st.spinner("Consultando as partes no e-SAJ/TJSP..."):
+            consulta = consultar_partes_tjsp_esaj(numero_cnj)
+        st.session_state["ultimo_esaj_tjsp"] = consulta
+    except (ValueError, RuntimeError, requests.RequestException) as erro:
+        st.session_state["erro_esaj_tjsp"] = {
+            "numero_digitos": digitos,
+            "mensagem": str(erro),
+        }
+
+
 def renderizar_consulta_datajud():
     st.markdown("""
     <div class="saas-hero">
         <span class="saas-badge">API PÚBLICA • CNJ DATAJUD</span>
         <h1>🏛️ Consulta Processual DataJud</h1>
-        <p>Consulte metadados públicos e movimentações de processos usando a API aberta e gratuita do Conselho Nacional de Justiça.</p>
+        <p>Consulte metadados públicos e movimentações do CNJ; para processos encontrados do TJSP, o e-SAJ também é consultado para exibir as partes.</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -79,6 +94,9 @@ def renderizar_consulta_datajud():
         )
 
     if st.button("🔎 Consultar no DataJud", type="primary", use_container_width=True, key="btn_datajud"):
+        st.session_state.pop("ultimo_datajud", None)
+        st.session_state.pop("ultimo_esaj_tjsp", None)
+        st.session_state.pop("erro_esaj_tjsp", None)
         try:
             with st.spinner("Consultando base pública do CNJ (DataJud)..."):
                 resultado = consultar_processo_datajud(
@@ -87,8 +105,15 @@ def renderizar_consulta_datajud():
                     alias_tribunal=aliases_tribunais[tribunal_escolha],
                 )
             st.session_state["ultimo_datajud"] = resultado
+            if resultado.get("encontrado"):
+                numero_resultado = resultado["numero_cnj"]
+                digitos_resultado = normalizar_numero_cnj(numero_resultado)
+                if digitos_resultado[13:16] == "826":
+                    _consultar_e_guardar_partes_tjsp(numero_resultado)
         except requests.exceptions.Timeout:
             st.session_state.pop("ultimo_datajud", None)
+            st.session_state.pop("ultimo_esaj_tjsp", None)
+            st.session_state.pop("erro_esaj_tjsp", None)
             st.error(
                 "A API do DataJud (CNJ) demorou demais para responder (timeout). "
                 "Isso é comum quando o portal está instável ou quando o servidor do "
@@ -97,48 +122,9 @@ def renderizar_consulta_datajud():
             )
         except (ValueError, RuntimeError, requests.RequestException) as erro:
             st.session_state.pop("ultimo_datajud", None)
+            st.session_state.pop("ultimo_esaj_tjsp", None)
+            st.session_state.pop("erro_esaj_tjsp", None)
             st.error(f"Não foi possível consultar o processo: {erro}")
-
-    if st.button(
-        "Consultar partes no e-SAJ (somente TJSP)",
-        use_container_width=True,
-        key="btn_esaj_partes",
-    ):
-        st.session_state.pop("ultimo_esaj_tjsp", None)
-        try:
-            with st.spinner("Consultando os dados públicos do processo no e-SAJ/TJSP..."):
-                st.session_state["ultimo_esaj_tjsp"] = consultar_partes_tjsp_esaj(numero)
-        except (ValueError, RuntimeError, requests.RequestException) as erro:
-            st.error(f"Não foi possível consultar as partes no e-SAJ: {erro}")
-
-    consulta_esaj = st.session_state.get("ultimo_esaj_tjsp")
-    try:
-        numero_atual_digitos = normalizar_numero_cnj(numero)
-    except ValueError:
-        numero_atual_digitos = ""
-    if (
-        consulta_esaj
-        and numero_atual_digitos
-        and consulta_esaj.get("numero_digitos") == numero_atual_digitos
-    ):
-        st.subheader("Partes localizadas no e-SAJ do TJSP")
-        st.caption(
-            "Papéis e nomes exibidos conforme o cadastro público do tribunal. "
-            "Confirme os dados na fonte oficial."
-        )
-        linhas_partes = [
-            {
-                "Papel no processo": parte["papel"],
-                "Parte": parte["nome"],
-                "Representação / informação relacionada": "; ".join(
-                    f"{detalhe['tipo']}: {detalhe['nome']}"
-                    for detalhe in parte["detalhes"]
-                ) or "—",
-            }
-            for parte in consulta_esaj["partes"]
-        ]
-        st.dataframe(linhas_partes, use_container_width=True, hide_index=True)
-        st.link_button("Abrir processo no e-SAJ", consulta_esaj["url_fonte"])
 
     resultado = st.session_state.get("ultimo_datajud")
     if not resultado:
@@ -150,6 +136,22 @@ def renderizar_consulta_datajud():
             f"`{resultado['tribunal_alias']}` (processos sigilosos não constam na API aberta)."
         )
         return
+
+    numero_resultado_digitos = normalizar_numero_cnj(resultado["numero_cnj"])
+    erro_esaj = st.session_state.get("erro_esaj_tjsp")
+    if (
+        numero_resultado_digitos[13:16] == "826"
+        and erro_esaj
+        and erro_esaj.get("numero_digitos") == numero_resultado_digitos
+    ):
+        if st.button("Tentar novamente buscar as partes", key="btn_retry_esaj_partes"):
+            _consultar_e_guardar_partes_tjsp(resultado["numero_cnj"])
+        erro_esaj = st.session_state.get("erro_esaj_tjsp")
+        if erro_esaj and erro_esaj.get("numero_digitos") == numero_resultado_digitos:
+            st.warning(
+                "Os dados do DataJud foram carregados, mas não foi possível consultar "
+                f"as partes no e-SAJ: {erro_esaj['mensagem']}"
+            )
 
     instancias = resultado.get("instancias") or [resultado]
     if len(instancias) > 1:
@@ -211,6 +213,36 @@ def renderizar_consulta_datajud():
                         st.markdown(f"- {_formatar_valor_codigo(assunto['nome'], assunto.get('codigo'))}")
                 else:
                     st.caption("Nenhum assunto informado.")
+
+        numero_proc_digitos = normalizar_numero_cnj(proc["numero_cnj"])
+        consulta_esaj = st.session_state.get("ultimo_esaj_tjsp")
+        if (
+            consulta_esaj
+            and consulta_esaj.get("numero_digitos") == numero_proc_digitos
+        ):
+            st.divider()
+            st.markdown("#### Partes (cadastro público do e-SAJ/TJSP)")
+            st.caption(
+                "Papéis e nomes conforme o cadastro do tribunal. "
+                "Confirme os dados na fonte oficial."
+            )
+            linhas_partes = [
+                {
+                    "Papel no processo": parte["papel"],
+                    "Parte": parte["nome"],
+                    "Representação / informação relacionada": "; ".join(
+                        f"{detalhe['tipo']}: {detalhe['nome']}"
+                        for detalhe in parte["detalhes"]
+                    ) or "—",
+                }
+                for parte in consulta_esaj["partes"]
+            ]
+            st.dataframe(linhas_partes, use_container_width=True, hide_index=True)
+            st.link_button("Abrir processo no e-SAJ", consulta_esaj["url_fonte"])
+        elif numero_proc_digitos[13:16] != "826":
+            st.caption(
+                "A consulta automática de partes está disponível apenas para processos do TJSP."
+            )
 
     with aba_movs:
         movimentos = proc["movimentos"]

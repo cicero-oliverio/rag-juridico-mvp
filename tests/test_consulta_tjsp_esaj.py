@@ -44,6 +44,7 @@ class TestConsultaTjspEsaj(unittest.TestCase):
         pagina_resultado = Mock()
         pagina_resultado.url = (
             "https://esaj.tjsp.jus.br/cpopg/show.do?processo.codigo=teste"
+            "&processo.numero=1008699-51.2022.8.26.0564"
         )
         pagina_resultado.text = RESULTADO_HTML
 
@@ -100,7 +101,10 @@ class TestConsultaTjspEsaj(unittest.TestCase):
         pagina_formulario.url = "https://esaj.tjsp.jus.br/cpopg/open.do"
         pagina_formulario.text = FORMULARIO_HTML
         pagina_resultado = Mock()
-        pagina_resultado.url = "https://esaj.tjsp.jus.br/cpopg/show.do"
+        pagina_resultado.url = (
+            "https://esaj.tjsp.jus.br/cpopg/show.do"
+            "?processo.numero=1008699-51.2022.8.26.0564"
+        )
         pagina_resultado.text = "<html><body>Não foi possível validar o acesso.</body></html>"
 
         sessao = MagicMock()
@@ -110,6 +114,26 @@ class TestConsultaTjspEsaj(unittest.TestCase):
 
         with patch("consulta_tjsp_esaj.requests.Session", return_value=sessao):
             with self.assertRaisesRegex(RuntimeError, "não retornou os dados das partes"):
+                consultar_partes_tjsp_esaj("1008699-51.2022.8.26.0564")
+
+    def test_consulta_rejeita_resultado_de_numero_diferente(self):
+        pagina_formulario = Mock()
+        pagina_formulario.url = "https://esaj.tjsp.jus.br/cpopg/open.do"
+        pagina_formulario.text = FORMULARIO_HTML
+        pagina_resultado = Mock()
+        pagina_resultado.url = (
+            "https://esaj.tjsp.jus.br/cpopg/show.do"
+            "?processo.numero=0000000-00.2022.8.26.0001"
+        )
+        pagina_resultado.text = RESULTADO_HTML
+
+        sessao = MagicMock()
+        sessao.__enter__.return_value = sessao
+        sessao.__exit__.return_value = False
+        sessao.get.side_effect = [pagina_formulario, pagina_resultado]
+
+        with patch("consulta_tjsp_esaj.requests.Session", return_value=sessao):
+            with self.assertRaisesRegex(RuntimeError, "não confirmou o número CNJ"):
                 consultar_partes_tjsp_esaj("1008699-51.2022.8.26.0564")
 
 
