@@ -49,9 +49,10 @@ def renderizar_resposta_pdf(
         "e lacunas, discutir a estratégia e preparar uma minuta de resposta ou recurso."
     )
     st.markdown(
-        '<div class="privacy-notice"><strong>Antes de enviar:</strong> o PDF vai ao '
-        'Gemini para extração. O texto extraído pode ser enviado a outros provedores '
-        "de IA para análise e elaboração da minuta.</div>",
+        '<div class="privacy-notice"><strong>Antes de enviar:</strong> PDFs digitais '
+        "são extraídos localmente; se o PDF for escaneado (sem texto selecionável), "
+        "o arquivo vai ao Gemini para OCR. O texto extraído pode ser enviado aos "
+        "provedores de IA configurados para análise e elaboração da minuta.</div>",
         unsafe_allow_html=True,
     )
     with st.expander("Detalhes sobre privacidade, provedores e armazenamento"):

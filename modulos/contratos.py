@@ -21,9 +21,10 @@ def renderizar_contratos(provedor_ia: str, renderizar_resultado_fn):
     """, unsafe_allow_html=True)
 
     st.markdown(
-        '<div class="privacy-notice"><strong>Antes de enviar:</strong> arquivos PDF e '
-        "imagens vão ao Gemini para extração (DOCX é lido localmente). O texto extraído "
-        "ou colado pode ser enviado aos provedores de IA configurados para auditoria.</div>",
+        '<div class="privacy-notice"><strong>Antes de enviar:</strong> DOCX e PDFs digitais '
+        "são lidos localmente; imagens e PDFs escaneados vão ao Gemini para OCR. "
+        "O texto extraído ou colado pode ser enviado aos provedores de IA configurados "
+        "para auditoria.</div>",
         unsafe_allow_html=True,
     )
     with st.expander("Detalhes sobre privacidade, provedores e armazenamento"):

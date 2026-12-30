@@ -89,6 +89,64 @@ class TestLeitorDocumentos(unittest.TestCase):
         self.assertEqual(resultado, "texto do PDF")
         extrair.assert_called_once_with(b"%PDF-1.7\nconteudo", "application/pdf")
 
+    def test_pdf_digital_e_extraido_localmente_sem_chamar_gemini(self):
+        texto_longo = "Cláusula primeira do contrato de prestação de serviços. " * 3
+        with (
+            patch.object(
+                leitor_documentos,
+                "extrair_texto_pdf_local",
+                return_value=texto_longo,
+            ),
+            patch.object(
+                leitor_documentos,
+                "extrair_texto_multimodal",
+            ) as extrair_multimodal,
+        ):
+            resultado = leitor_documentos.extrair_texto_pdf(b"%PDF-1.7\nconteudo")
+
+        self.assertEqual(resultado, texto_longo)
+        extrair_multimodal.assert_not_called()
+
+    def test_pdf_escaneado_com_pouco_texto_faz_fallback_para_gemini(self):
+        with (
+            patch.object(
+                leitor_documentos,
+                "extrair_texto_pdf_local",
+                return_value="p. 1",
+            ),
+            patch.object(
+                leitor_documentos,
+                "extrair_texto_multimodal",
+                return_value="texto via OCR",
+            ) as extrair_multimodal,
+        ):
+            resultado = leitor_documentos.extrair_texto_pdf(b"%PDF-1.7\nconteudo")
+
+        self.assertEqual(resultado, "texto via OCR")
+        extrair_multimodal.assert_called_once_with(b"%PDF-1.7\nconteudo", "application/pdf")
+
+    def test_extrair_texto_pdf_local_retorna_vazio_em_erro(self):
+        with patch.object(
+            leitor_documentos,
+            "PdfReader",
+            side_effect=RuntimeError("PDF corrompido"),
+        ):
+            resultado = leitor_documentos.extrair_texto_pdf_local(b"%PDF-1.7\ninvalido")
+
+        self.assertEqual(resultado, "")
+
+    def test_extrair_texto_pdf_local_junta_paginas(self):
+        pagina_1 = Mock()
+        pagina_1.extract_text.return_value = "Página um"
+        pagina_2 = Mock()
+        pagina_2.extract_text.return_value = "Página dois"
+        leitor = Mock(is_encrypted=False, pages=[pagina_1, pagina_2])
+
+        with patch.object(leitor_documentos, "PdfReader", return_value=leitor):
+            resultado = leitor_documentos.extrair_texto_pdf_local(b"%PDF-1.7\nok")
+
+        self.assertEqual(resultado, "Página um\n\nPágina dois")
+
     def test_imagens_sao_enviadas_com_mime_type_correspondente(self):
         formatos = {
             "pagina.png": "image/png",

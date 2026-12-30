@@ -4,12 +4,14 @@ import logging
 from docx import Document
 from google import genai
 from google.genai import types
+from pypdf import PdfReader
 from config import DEFAULT_GEMINI_TEXT_MODEL, obter_chaves_gemini
 
 logger = logging.getLogger(__name__)
 
 MAX_PDF_SIZE_BYTES = 20 * 1024 * 1024
 MAX_EXTRACTED_TEXT_CHARS = 60_000
+MIN_LOCAL_PDF_CHARS = 80
 
 
 def extrair_texto_docx(file_bytes: bytes) -> str:
@@ -60,6 +62,22 @@ def extrair_texto_multimodal(file_bytes: bytes, mime_type: str) -> str:
     raise RuntimeError(f"Não foi possível ler o arquivo via Gemini Multimodal: {ultimo_erro}")
 
 
+def extrair_texto_pdf_local(file_bytes: bytes) -> str:
+    try:
+        reader = PdfReader(io.BytesIO(file_bytes))
+        if reader.is_encrypted:
+            reader.decrypt("")
+        partes = []
+        for pagina in reader.pages:
+            texto_pagina = (pagina.extract_text() or "").strip()
+            if texto_pagina:
+                partes.append(texto_pagina)
+        return "\n\n".join(partes).strip()
+    except Exception as erro:
+        logger.warning("Extração local de PDF falhou (%s); tentando Gemini OCR.", type(erro).__name__)
+        return ""
+
+
 def extrair_texto_pdf(file_bytes: bytes) -> str:
     if not file_bytes:
         raise ValueError("O arquivo PDF está vazio.")
@@ -67,6 +85,16 @@ def extrair_texto_pdf(file_bytes: bytes) -> str:
         raise ValueError("O PDF deve ter no máximo 20 MB.")
     if b"%PDF-" not in file_bytes[:1024]:
         raise ValueError("O arquivo enviado não parece ser um PDF válido.")
+
+    texto_local = extrair_texto_pdf_local(file_bytes)
+    if len(texto_local) >= MIN_LOCAL_PDF_CHARS:
+        logger.info("PDF extraído localmente via pypdf (%d caracteres).", len(texto_local))
+        return texto_local
+
+    logger.info(
+        "PDF sem texto selecionável suficiente (%d caracteres); usando Gemini OCR.",
+        len(texto_local),
+    )
     return extrair_texto_multimodal(file_bytes, "application/pdf")
 
 
