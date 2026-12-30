@@ -8,7 +8,9 @@ from datajud import (
     TRIBUNAIS_ESTADUAIS,
     TRIBUNAIS_SUPERIORES,
     consultar_processo_datajud,
+    normalizar_numero_cnj,
 )
+from consulta_tjsp_esaj import consultar_partes_tjsp_esaj
 
 
 def _obter_datajud_api_key() -> str:
@@ -96,6 +98,47 @@ def renderizar_consulta_datajud():
         except (ValueError, RuntimeError, requests.RequestException) as erro:
             st.session_state.pop("ultimo_datajud", None)
             st.error(f"Não foi possível consultar o processo: {erro}")
+
+    if st.button(
+        "Consultar partes no e-SAJ (somente TJSP)",
+        use_container_width=True,
+        key="btn_esaj_partes",
+    ):
+        st.session_state.pop("ultimo_esaj_tjsp", None)
+        try:
+            with st.spinner("Consultando os dados públicos do processo no e-SAJ/TJSP..."):
+                st.session_state["ultimo_esaj_tjsp"] = consultar_partes_tjsp_esaj(numero)
+        except (ValueError, RuntimeError, requests.RequestException) as erro:
+            st.error(f"Não foi possível consultar as partes no e-SAJ: {erro}")
+
+    consulta_esaj = st.session_state.get("ultimo_esaj_tjsp")
+    try:
+        numero_atual_digitos = normalizar_numero_cnj(numero)
+    except ValueError:
+        numero_atual_digitos = ""
+    if (
+        consulta_esaj
+        and numero_atual_digitos
+        and consulta_esaj.get("numero_digitos") == numero_atual_digitos
+    ):
+        st.subheader("Partes localizadas no e-SAJ do TJSP")
+        st.caption(
+            "Papéis e nomes exibidos conforme o cadastro público do tribunal. "
+            "Confirme os dados na fonte oficial."
+        )
+        linhas_partes = [
+            {
+                "Papel no processo": parte["papel"],
+                "Parte": parte["nome"],
+                "Representação / informação relacionada": "; ".join(
+                    f"{detalhe['tipo']}: {detalhe['nome']}"
+                    for detalhe in parte["detalhes"]
+                ) or "—",
+            }
+            for parte in consulta_esaj["partes"]
+        ]
+        st.dataframe(linhas_partes, use_container_width=True, hide_index=True)
+        st.link_button("Abrir processo no e-SAJ", consulta_esaj["url_fonte"])
 
     resultado = st.session_state.get("ultimo_datajud")
     if not resultado:

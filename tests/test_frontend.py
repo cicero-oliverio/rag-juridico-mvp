@@ -126,6 +126,12 @@ def _render_analise_decisoes():
     renderizar_analise_decisoes()
 
 
+def _render_consulta_processos():
+    from modulos.consulta_processos import renderizar_consulta_datajud
+
+    renderizar_consulta_datajud()
+
+
 class TestTelasStreamlit(unittest.TestCase):
     def _rodar(self, funcao):
         return AppTest.from_function(funcao, default_timeout=10).run()
@@ -134,6 +140,37 @@ class TestTelasStreamlit(unittest.TestCase):
         botao = next(botao for botao in app.button if botao.label == rotulo)
         botao.click()
         return app.run()
+
+    def test_consulta_partes_esaj_exibe_dados_publicos_sem_datajud(self):
+        from modulos import consulta_processos
+
+        resposta = {
+            "numero_cnj": "1008699-51.2022.8.26.0564",
+            "numero_digitos": "10086995120228260564",
+            "partes": [
+                {
+                    "papel": "Reqte",
+                    "nome": "Parte de teste",
+                    "detalhes": [],
+                }
+            ],
+            "url_fonte": "https://esaj.tjsp.jus.br/cpopg/show.do?processo.codigo=teste",
+        }
+        with patch.object(
+            consulta_processos,
+            "consultar_partes_tjsp_esaj",
+            return_value=resposta,
+        ) as consultar:
+            app = self._rodar(_render_consulta_processos)
+            app.text_input[0].set_value("1008699-51.2022.8.26.0564")
+            app = self._clicar(app, "Consultar partes no e-SAJ (somente TJSP)")
+
+        consultar.assert_called_once_with("1008699-51.2022.8.26.0564")
+        self.assertTrue(
+            any("Partes localizadas no e-SAJ do TJSP" in item.value for item in app.subheader)
+        )
+        self.assertEqual(app.dataframe[0].value.iloc[0]["Parte"], "Parte de teste")
+        self.assertEqual(len(app.exception), 0)
 
     def test_tela_peticoes_valida_relato_vazio(self):
         app = self._rodar(_render_peticoes)
