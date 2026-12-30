@@ -8,6 +8,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from dotenv import load_dotenv
 from agente import gerar_docx, obter_estatisticas_base
+from verificador_citacoes import verificar_citacoes
 from modulos.peticoes import renderizar_analise_resposta_peca, renderizar_redacao_pecas
 from modulos.contratos import renderizar_contratos
 from modulos.pesquisa_acervo import renderizar_pesquisa, renderizar_acervo
@@ -188,7 +189,16 @@ def botao_copiar_js(texto: str, key_id: str = "cp"):
     """, height=44)
 
 def renderizar_resultado(registro: dict, prefixo: str):
-    aba_doc, aba_arts = st.tabs(["📄 Documento / Minuta", f"📚 Base Legal ({len(registro['artigos'])})"])
+    verificacao = verificar_citacoes(registro["texto"], registro["artigos"])
+    confirmadas = verificacao["confirmadas"]
+    nao_confirmadas = verificacao["nao_confirmadas"]
+    total_citacoes = verificacao["total"]
+
+    rotulo_base = f"📚 Base Legal ({len(registro['artigos'])})"
+    if nao_confirmadas:
+        rotulo_base += f" • ⚠️ {len(nao_confirmadas)}"
+
+    aba_doc, aba_arts = st.tabs(["📄 Documento / Minuta", rotulo_base])
     with aba_doc:
         c1, c2, c3, c4 = st.columns([2.2, 0.9, 1.1, 0.9])
         with c1:
@@ -215,10 +225,43 @@ def renderizar_resultado(registro: dict, prefixo: str):
                 use_container_width=True,
                 key=f"dl_md_{prefixo}",
             )
+        if total_citacoes:
+            if nao_confirmadas:
+                nomes = ", ".join(item["citacao"] for item in nao_confirmadas)
+                st.warning(
+                    f"⚠️ **{len(nao_confirmadas)} de {total_citacoes} citação(ões)** não foram "
+                    f"localizadas nos artigos recuperados ({nomes}). Confira manualmente."
+                )
+            else:
+                st.success(
+                    f"✅ **{len(confirmadas)} citação(ões) de artigo** conferida(s) com a base recuperada."
+                )
         corpo_html = formatar_documento_html(registro["texto"])
         st.markdown(f'<div class="folha-documento">{corpo_html}</div>', unsafe_allow_html=True)
 
     with aba_arts:
+        with st.container(border=True):
+            st.markdown("#### 🔎 Verificador de Citações (Anti-Alucinação)")
+            if not total_citacoes:
+                st.caption("Nenhuma citação explícita de artigo foi detectada no texto gerado.")
+            else:
+                cv1, cv2 = st.columns(2)
+                with cv1:
+                    st.markdown(f"**✅ Confirmadas na base ({len(confirmadas)})**")
+                    if confirmadas:
+                        for item in confirmadas:
+                            refs = "; ".join(item["correspondencias"])
+                            st.markdown(f"- **{item['citacao']}** — {refs}")
+                    else:
+                        st.caption("Nenhuma citação confirmada.")
+                with cv2:
+                    st.markdown(f"**⚠️ Verificar manualmente ({len(nao_confirmadas)})**")
+                    if nao_confirmadas:
+                        for item in nao_confirmadas:
+                            st.markdown(f"- **{item['citacao']}** (não localizado na base recuperada)")
+                    else:
+                        st.caption("Todas as citações detectadas constam na base recuperada.")
+
         with st.expander("🧠 Ver Triagem Jurídica da IA", expanded=False):
             st.json(registro["plano"])
         for art in registro["artigos"]:
