@@ -65,6 +65,14 @@ def renderizar_consulta_datajud():
                     alias_tribunal=aliases_tribunais[tribunal_escolha],
                 )
             st.session_state["ultimo_datajud"] = resultado
+        except requests.exceptions.Timeout:
+            st.session_state.pop("ultimo_datajud", None)
+            st.error(
+                "A API do DataJud (CNJ) demorou demais para responder (timeout). "
+                "Isso é comum quando o portal está instável ou quando o servidor do "
+                "Streamlit Cloud sofre restrição/lentidão para acessar domínios `.jus.br`. "
+                "Tente novamente em instantes ou execute a consulta localmente."
+            )
         except (ValueError, RuntimeError, requests.RequestException) as erro:
             st.session_state.pop("ultimo_datajud", None)
             st.error(f"Não foi possível consultar o processo: {erro}")

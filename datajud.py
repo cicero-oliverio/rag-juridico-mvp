@@ -81,11 +81,51 @@ def _limpar_api_key(valor: str) -> str:
     return limpa
 
 
+def parsear_resposta_datajud(dados: dict, numero_cnj: str, alias_tribunal: str) -> dict:
+    digitos = normalizar_numero_cnj(numero_cnj)
+    hits = ((dados.get("hits") or {}).get("hits")) or []
+    if not hits:
+        return {
+            "encontrado": False,
+            "numero_cnj": formatar_numero_cnj(digitos),
+            "tribunal_alias": alias_tribunal,
+            "movimentos": [],
+        }
+
+    fonte = hits[0].get("_source") or {}
+    movimentos = sorted(
+        fonte.get("movimentos") or [],
+        key=lambda m: str(m.get("dataHora") or ""),
+        reverse=True,
+    )
+    assuntos = [a.get("nome") for a in (fonte.get("assuntos") or []) if isinstance(a, dict) and a.get("nome")]
+    return {
+        "encontrado": True,
+        "numero_cnj": formatar_numero_cnj(digitos),
+        "tribunal": fonte.get("tribunal") or alias_tribunal.replace("api_publica_", "").upper(),
+        "tribunal_alias": alias_tribunal,
+        "classe": (fonte.get("classe") or {}).get("nome") or "Não informada",
+        "orgao_julgador": (fonte.get("orgaoJulgador") or {}).get("nome") or "Não informado",
+        "grau": fonte.get("grau") or "Não informado",
+        "data_ajuizamento": str(fonte.get("dataAjuizamento") or "")[:10] or "Não informada",
+        "ultima_atualizacao": str(fonte.get("dataHoraUltimaAtualizacao") or "")[:19].replace("T", " "),
+        "assuntos": assuntos,
+        "movimentos": [
+            {
+                "Data": str(m.get("dataHora") or "")[:19].replace("T", " "),
+                "Código": m.get("codigo", ""),
+                "Movimento": m.get("nome", ""),
+            }
+            for m in movimentos[:50]
+        ],
+    }
+
+
 def consultar_processo_datajud(
     numero_cnj: str,
     api_key: str | None = None,
     alias_tribunal: str | None = None,
-    timeout: int = 25,
+    timeout: tuple[int, int] | int = (10, 45),
 ) -> dict:
     chave = _limpar_api_key(api_key or os.getenv("DATAJUD_API_KEY") or "")
     if not chave:
@@ -106,51 +146,17 @@ def consultar_processo_datajud(
     headers = {
         "Authorization": f"APIKey {chave}",
         "Content-Type": "application/json",
+        "User-Agent": "LexRAG/1.0",
     }
     payload = {
+        "size": 5,
         "query": {
             "match": {
                 "numeroProcesso": digitos,
             }
-        }
+        },
     }
 
     resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
     resp.raise_for_status()
-    dados = resp.json()
-    hits = ((dados.get("hits") or {}).get("hits")) or []
-    if not hits:
-        return {
-            "encontrado": False,
-            "numero_cnj": formatar_numero_cnj(digitos),
-            "tribunal_alias": alias,
-            "movimentos": [],
-        }
-
-    fonte = hits[0].get("_source") or {}
-    movimentos = sorted(
-        fonte.get("movimentos") or [],
-        key=lambda m: str(m.get("dataHora") or ""),
-        reverse=True,
-    )
-    assuntos = [a.get("nome") for a in (fonte.get("assuntos") or []) if isinstance(a, dict) and a.get("nome")]
-    return {
-        "encontrado": True,
-        "numero_cnj": formatar_numero_cnj(digitos),
-        "tribunal": fonte.get("tribunal") or alias.replace("api_publica_", "").upper(),
-        "tribunal_alias": alias,
-        "classe": (fonte.get("classe") or {}).get("nome") or "Não informada",
-        "orgao_julgador": (fonte.get("orgaoJulgador") or {}).get("nome") or "Não informado",
-        "grau": fonte.get("grau") or "Não informado",
-        "data_ajuizamento": str(fonte.get("dataAjuizamento") or "")[:10] or "Não informada",
-        "ultima_atualizacao": str(fonte.get("dataHoraUltimaAtualizacao") or "")[:19].replace("T", " "),
-        "assuntos": assuntos,
-        "movimentos": [
-            {
-                "Data": str(m.get("dataHora") or "")[:19].replace("T", " "),
-                "Código": m.get("codigo", ""),
-                "Movimento": m.get("nome", ""),
-            }
-            for m in movimentos[:50]
-        ],
-    }
+    return parsear_resposta_datajud(resp.json(), digitos, alias)
