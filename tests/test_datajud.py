@@ -64,6 +64,60 @@ class TestDataJud(unittest.TestCase):
         self.assertEqual(res["movimentos"][0]["Movimento"], "Julgamento")
         self.assertIn("api_publica_tjsp/_search", post_mock.call_args.args[0])
 
+    def test_consultar_processo_datajud_extrai_todos_campos_e_multiplas_instancias(self):
+        resposta = Mock()
+        resposta.json.return_value = {
+            "hits": {
+                "hits": [
+                    {
+                        "_source": {
+                            "id": "TJSP_G1_1",
+                            "tribunal": "TJSP",
+                            "sistema": {"codigo": 3, "nome": "SAJ"},
+                            "formato": {"codigo": 1, "nome": "Eletrônico"},
+                            "nivelSigilo": 0,
+                            "classe": {"codigo": 7, "nome": "Procedimento Comum Cível"},
+                            "orgaoJulgador": {"codigo": 100, "nome": "1ª Vara", "codigoMunicipioIBGE": 3550308},
+                            "grau": "G1",
+                            "dataAjuizamento": "2025-01-10T00:00:00.000Z",
+                            "dataHoraUltimaAtualizacao": "2025-02-01T10:30:00.000Z",
+                            "assuntos": [{"codigo": 10433, "nome": "Indenização por Dano Moral"}],
+                            "movimentos": [
+                                {
+                                    "dataHora": "2025-02-01T09:00:00Z",
+                                    "codigo": 51,
+                                    "nome": "Conclusão",
+                                    "complementosTabelados": [{"descricao": "tipo_de_conclusao", "nome": "para sentença"}],
+                                    "orgaoJulgador": {"nome": "1ª Vara"},
+                                }
+                            ],
+                        }
+                    },
+                    {
+                        "_source": {
+                            "id": "TJSP_G2_2",
+                            "tribunal": "TJSP",
+                            "grau": "G2",
+                            "orgaoJulgador": {"nome": "10ª Câmara"},
+                            "movimentos": [],
+                        }
+                    },
+                ]
+            }
+        }
+        with patch("datajud.requests.post", return_value=resposta):
+            res = consultar_processo_datajud("0000000-00.2025.8.26.0001", api_key="chave-teste")
+
+        self.assertEqual(len(res["instancias"]), 2)
+        self.assertEqual(res["sistema"], "SAJ")
+        self.assertEqual(res["sistema_codigo"], 3)
+        self.assertEqual(res["formato"], "Eletrônico")
+        self.assertEqual(res["orgao_ibge"], 3550308)
+        self.assertEqual(res["assuntos_detalhados"][0]["codigo"], 10433)
+        self.assertIn("tipo_de_conclusao: para sentença", res["movimentos"][0]["Complementos"])
+        self.assertEqual(res["instancias"][1]["grau"], "G2")
+        self.assertIn("raw", res)
+
 
 if __name__ == "__main__":
     unittest.main()

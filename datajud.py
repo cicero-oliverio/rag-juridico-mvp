@@ -81,6 +81,79 @@ def _limpar_api_key(valor: str) -> str:
     return limpa
 
 
+def _formatar_complementos_movimento(movimento: dict) -> str:
+    partes = []
+    for comp in movimento.get("complementosTabelados") or []:
+        if not isinstance(comp, dict):
+            continue
+        desc = str(comp.get("descricao") or "").strip()
+        nome = str(comp.get("nome") or "").strip()
+        valor = str(comp.get("valor") or "").strip()
+        if desc and nome:
+            partes.append(f"{desc}: {nome}")
+        elif nome:
+            partes.append(nome)
+        elif desc and valor:
+            partes.append(f"{desc}: {valor}")
+    return " | ".join(partes)
+
+
+def _parsear_instancia_datajud(fonte: dict, digitos: str, alias_tribunal: str) -> dict:
+    movimentos_raw = sorted(
+        fonte.get("movimentos") or [],
+        key=lambda m: str(m.get("dataHora") or ""),
+        reverse=True,
+    )
+    classe_obj = fonte.get("classe") or {}
+    orgao_obj = fonte.get("orgaoJulgador") or {}
+    sistema_obj = fonte.get("sistema") or {}
+    formato_obj = fonte.get("formato") or {}
+
+    assuntos_detalhados = [
+        {
+            "codigo": a.get("codigo"),
+            "nome": a.get("nome") or "Não informado",
+        }
+        for a in (fonte.get("assuntos") or [])
+        if isinstance(a, dict)
+    ]
+
+    movimentos_formatados = [
+        {
+            "Data": str(m.get("dataHora") or "")[:19].replace("T", " ") or "—",
+            "Código": m.get("codigo", ""),
+            "Movimento": m.get("nome") or "—",
+            "Complementos": _formatar_complementos_movimento(m) or "—",
+            "Órgão": ((m.get("orgaoJulgador") or {}).get("nome") if isinstance(m.get("orgaoJulgador"), dict) else "") or "—",
+        }
+        for m in movimentos_raw
+    ]
+
+    return {
+        "id": fonte.get("id") or "—",
+        "numero_cnj": formatar_numero_cnj(digitos),
+        "tribunal": fonte.get("tribunal") or alias_tribunal.replace("api_publica_", "").upper(),
+        "tribunal_alias": alias_tribunal,
+        "classe": classe_obj.get("nome") or "Não informada",
+        "classe_codigo": classe_obj.get("codigo"),
+        "orgao_julgador": orgao_obj.get("nome") or "Não informado",
+        "orgao_codigo": orgao_obj.get("codigo"),
+        "orgao_ibge": orgao_obj.get("codigoMunicipioIBGE"),
+        "sistema": sistema_obj.get("nome") or "Não informado",
+        "sistema_codigo": sistema_obj.get("codigo"),
+        "formato": formato_obj.get("nome") or "Não informado",
+        "formato_codigo": formato_obj.get("codigo"),
+        "nivel_sigilo": fonte.get("nivelSigilo"),
+        "grau": fonte.get("grau") or "Não informado",
+        "data_ajuizamento": str(fonte.get("dataAjuizamento") or "")[:10] or "Não informada",
+        "ultima_atualizacao": str(fonte.get("dataHoraUltimaAtualizacao") or "")[:19].replace("T", " ") or "Não informada",
+        "assuntos": [a["nome"] for a in assuntos_detalhados if a.get("nome")],
+        "assuntos_detalhados": assuntos_detalhados,
+        "movimentos": movimentos_formatados,
+        "raw": fonte,
+    }
+
+
 def parsear_resposta_datajud(dados: dict, numero_cnj: str, alias_tribunal: str) -> dict:
     digitos = normalizar_numero_cnj(numero_cnj)
     hits = ((dados.get("hits") or {}).get("hits")) or []
@@ -89,35 +162,19 @@ def parsear_resposta_datajud(dados: dict, numero_cnj: str, alias_tribunal: str) 
             "encontrado": False,
             "numero_cnj": formatar_numero_cnj(digitos),
             "tribunal_alias": alias_tribunal,
+            "instancias": [],
             "movimentos": [],
         }
 
-    fonte = hits[0].get("_source") or {}
-    movimentos = sorted(
-        fonte.get("movimentos") or [],
-        key=lambda m: str(m.get("dataHora") or ""),
-        reverse=True,
-    )
-    assuntos = [a.get("nome") for a in (fonte.get("assuntos") or []) if isinstance(a, dict) and a.get("nome")]
+    instancias = [
+        _parsear_instancia_datajud(hit.get("_source") or {}, digitos, alias_tribunal)
+        for hit in hits
+    ]
+    principal = instancias[0]
     return {
         "encontrado": True,
-        "numero_cnj": formatar_numero_cnj(digitos),
-        "tribunal": fonte.get("tribunal") or alias_tribunal.replace("api_publica_", "").upper(),
-        "tribunal_alias": alias_tribunal,
-        "classe": (fonte.get("classe") or {}).get("nome") or "Não informada",
-        "orgao_julgador": (fonte.get("orgaoJulgador") or {}).get("nome") or "Não informado",
-        "grau": fonte.get("grau") or "Não informado",
-        "data_ajuizamento": str(fonte.get("dataAjuizamento") or "")[:10] or "Não informada",
-        "ultima_atualizacao": str(fonte.get("dataHoraUltimaAtualizacao") or "")[:19].replace("T", " "),
-        "assuntos": assuntos,
-        "movimentos": [
-            {
-                "Data": str(m.get("dataHora") or "")[:19].replace("T", " "),
-                "Código": m.get("codigo", ""),
-                "Movimento": m.get("nome", ""),
-            }
-            for m in movimentos[:50]
-        ],
+        "instancias": instancias,
+        **principal,
     }
 
 
@@ -149,7 +206,7 @@ def consultar_processo_datajud(
         "User-Agent": "LexRAG/1.0",
     }
     payload = {
-        "size": 5,
+        "size": 20,
         "query": {
             "match": {
                 "numeroProcesso": digitos,

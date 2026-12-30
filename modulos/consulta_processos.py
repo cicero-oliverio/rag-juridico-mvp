@@ -1,3 +1,6 @@
+import csv
+import io
+import json
 import os
 import requests
 import streamlit as st
@@ -16,6 +19,23 @@ def _obter_datajud_api_key() -> str:
         return str(st.secrets.get("DATAJUD_API_KEY", "") or "").strip()
     except Exception:
         return ""
+
+
+def _movimentos_para_csv(movimentos: list[dict]) -> bytes:
+    if not movimentos:
+        return b""
+    buffer = io.StringIO()
+    campos = list(movimentos[0].keys())
+    writer = csv.DictWriter(buffer, fieldnames=campos, delimiter=";")
+    writer.writeheader()
+    writer.writerows(movimentos)
+    return buffer.getvalue().encode("utf-8-sig")
+
+
+def _formatar_valor_codigo(nome: str, codigo) -> str:
+    if codigo is not None and str(codigo) != "":
+        return f"{nome} (`{codigo}`)"
+    return nome
 
 
 def renderizar_consulta_datajud():
@@ -88,19 +108,106 @@ def renderizar_consulta_datajud():
         )
         return
 
-    st.success(f"Processo localizado: **{resultado['numero_cnj']}** ({resultado['tribunal']})")
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Grau", resultado["grau"])
-    m2.metric("Ajuizamento", resultado["data_ajuizamento"])
-    m3.metric("Movimentos (exibidos)", len(resultado["movimentos"]))
+    instancias = resultado.get("instancias") or [resultado]
+    if len(instancias) > 1:
+        rotulos = [
+            f"{inst['grau']} — {inst['orgao_julgador']} ({inst['tribunal']})"
+            for inst in instancias
+        ]
+        indice_sel = st.selectbox(
+            f"Este processo possui {len(instancias)} registros/instâncias no DataJud:",
+            options=range(len(instancias)),
+            format_func=lambda idx: rotulos[idx],
+            key="datajud_instancia_sel",
+        )
+        proc = instancias[indice_sel]
+    else:
+        proc = instancias[0]
 
-    with st.container(border=True):
-        st.markdown(f"**Classe:** {resultado['classe']}")
-        st.markdown(f"**Órgão julgador:** {resultado['orgao_julgador']}")
-        st.markdown(f"**Assuntos:** {', '.join(resultado['assuntos']) or 'Não informados'}")
-        if resultado["ultima_atualizacao"]:
-            st.caption(f"Última atualização no DataJud: {resultado['ultima_atualizacao']}")
+    st.success(f"Processo localizado: **{proc['numero_cnj']}** ({proc['tribunal']})")
 
-    if resultado["movimentos"]:
-        st.subheader("Últimas movimentações")
-        st.dataframe(resultado["movimentos"], use_container_width=True, hide_index=True)
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Grau", proc["grau"])
+    m2.metric("Ajuizamento", proc["data_ajuizamento"])
+    m3.metric("Sistema / Formato", f"{proc['sistema']} · {proc['formato']}")
+    m4.metric("Movimentações", len(proc["movimentos"]))
+
+    aba_dados, aba_movs, aba_json = st.tabs([
+        "📋 Dados do Processo",
+        f"🕒 Movimentações ({len(proc['movimentos'])})",
+        "🧩 JSON Bruto",
+    ])
+
+    with aba_dados:
+        col_esq, col_dir = st.columns(2)
+        with col_esq:
+            with st.container(border=True):
+                st.markdown("#### Identificação e Tramitação")
+                st.markdown(f"**Número CNJ:** `{proc['numero_cnj']}`")
+                st.markdown(f"**ID no índice:** `{proc.get('id', '—')}`")
+                st.markdown(f"**Tribunal:** {proc['tribunal']} (`{proc['tribunal_alias']}`)")
+                st.markdown(f"**Grau / Instância:** {proc['grau']}")
+                st.markdown(f"**Sistema:** {_formatar_valor_codigo(proc['sistema'], proc.get('sistema_codigo'))}")
+                st.markdown(f"**Formato:** {_formatar_valor_codigo(proc['formato'], proc.get('formato_codigo'))}")
+                sigilo = proc.get("nivel_sigilo")
+                st.markdown(f"**Nível de sigilo:** `{sigilo if sigilo is not None else '—'}`")
+                st.markdown(f"**Data de ajuizamento:** {proc['data_ajuizamento']}")
+                st.markdown(f"**Última atualização:** {proc['ultima_atualizacao']}")
+
+        with col_dir:
+            with st.container(border=True):
+                st.markdown("#### Classe, Órgão Julgador e Assuntos")
+                st.markdown(f"**Classe:** {_formatar_valor_codigo(proc['classe'], proc.get('classe_codigo'))}")
+                st.markdown(f"**Órgão julgador:** {_formatar_valor_codigo(proc['orgao_julgador'], proc.get('orgao_codigo'))}")
+                st.markdown(f"**Código IBGE do município:** `{proc.get('orgao_ibge') or '—'}`")
+                st.divider()
+                st.markdown("**Assuntos (TPU / CNJ):**")
+                assuntos_det = proc.get("assuntos_detalhados") or []
+                if assuntos_det:
+                    for assunto in assuntos_det:
+                        st.markdown(f"- {_formatar_valor_codigo(assunto['nome'], assunto.get('codigo'))}")
+                else:
+                    st.caption("Nenhum assunto informado.")
+
+    with aba_movs:
+        movimentos = proc["movimentos"]
+        if not movimentos:
+            st.info("Nenhuma movimentação registrada para esta instância.")
+        else:
+            cm1, cm2 = st.columns([3, 1])
+            with cm1:
+                filtro_mov = st.text_input(
+                    "Filtrar movimentações (palavra-chave ou código):",
+                    placeholder="Ex.: sentença, despacho, conclusão, 193",
+                    key="datajud_filtro_mov",
+                )
+            with cm2:
+                st.write("")
+                st.download_button(
+                    label="📥 Exportar CSV",
+                    data=_movimentos_para_csv(movimentos),
+                    file_name=f"datajud_{proc['numero_cnj'].replace('.', '_').replace('-', '_')}.csv",
+                    mime="text/csv",
+                    use_container_width=True,
+                    key="dl_datajud_csv",
+                )
+
+            termo = filtro_mov.strip().casefold()
+            filtrados = [
+                m for m in movimentos
+                if not termo or termo in " ".join(str(v) for v in m.values()).casefold()
+            ]
+            st.caption(f"Exibindo {len(filtrados)} de {len(movimentos)} movimentação(ões), da mais recente para a mais antiga.")
+            st.dataframe(filtrados, use_container_width=True, hide_index=True)
+
+    with aba_json:
+        st.caption("Retorno integral (`_source`) fornecido pela API pública do DataJud/CNJ para esta instância.")
+        raw_data = proc.get("raw") or proc
+        st.download_button(
+            label="📥 Baixar JSON completo",
+            data=json.dumps(raw_data, ensure_ascii=False, indent=2).encode("utf-8"),
+            file_name=f"datajud_{proc['numero_cnj'].replace('.', '_').replace('-', '_')}.json",
+            mime="application/json",
+            key="dl_datajud_json",
+        )
+        st.json(raw_data)
