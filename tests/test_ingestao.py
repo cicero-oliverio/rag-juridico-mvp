@@ -64,6 +64,32 @@ class TestIngestaoHtml(unittest.TestCase):
         self.assertNotIn("(Revogado)", artigos[0]["texto_oficial"])
         self.assertEqual(artigos[1]["areas"], ["Civel"])
 
+    def test_hierarquia_estendida_e_artigo_inteiramente_revogado(self):
+        texto = "\n".join([
+            "PARTE GERAL",
+            "LIVRO I",
+            "TÍTULO I",
+            "CAPÍTULO I",
+            "SEÇÃO I",
+            "SUBSEÇÃO I",
+            "Art. 1º Norma vigente.",
+            "Art. 2º (Revogado pela Lei nº 9.999/2020).",
+        ])
+
+        artigos = fatiar_por_artigos(
+            texto,
+            "Lei de Teste",
+            "2/2020",
+            ["Civel"],
+        )
+
+        self.assertEqual(
+            artigos[0]["hierarquia"],
+            "Lei de Teste > PARTE GERAL > LIVRO I > TÍTULO I > CAPÍTULO I > SEÇÃO I > SUBSEÇÃO I",
+        )
+        self.assertTrue(artigos[0]["vigente"])
+        self.assertFalse(artigos[1]["vigente"])
+
     def test_artigo_so_atualiza_quando_um_campo_muda(self):
         artigo = {
             "chunk_id": "lei_1_art_1",

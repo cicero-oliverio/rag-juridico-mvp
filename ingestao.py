@@ -10,17 +10,44 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from supabase import create_client, Client
+from config import DEFAULT_GEMINI_EMBEDDING_MODEL, obter_chaves_gemini
 
 load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-chaves_gemini = [k for k in [os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_API_KEY_2")] if k]
+supabase: Client | None = None
+chaves_gemini: list[str] = []
 indice_chave = 0
-ai_client = genai.Client(api_key=chaves_gemini[indice_chave])
+ai_client = None
+
+
+def obter_supabase_ingestao() -> Client:
+    global supabase
+    if supabase is not None:
+        return supabase
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_KEY")
+    if not url or not key:
+        raise ValueError("SUPABASE_URL ou SUPABASE_KEY ausentes para ingestão.")
+    supabase = create_client(url, key)
+    return supabase
+
+
+def obter_chaves_ingestao() -> list[str]:
+    global chaves_gemini
+    if not chaves_gemini:
+        chaves_gemini = obter_chaves_gemini()
+    if not chaves_gemini:
+        raise ValueError("Nenhuma GEMINI_API_KEY configurada para embeddings.")
+    return chaves_gemini
+
+
+def obter_cliente_gemini_ingestao():
+    global ai_client
+    if ai_client is not None:
+        return ai_client
+    chaves = obter_chaves_ingestao()
+    ai_client = genai.Client(api_key=chaves[indice_chave])
+    return ai_client
 
 class CotaDiariaEmbeddingsEsgotada(RuntimeError):
     pass
@@ -113,7 +140,7 @@ def buscar_artigos_existentes(numero_lei: str) -> dict[str, dict]:
 
     while True:
         resp = (
-            supabase.table("artigos_lei")
+            obter_supabase_ingestao().table("artigos_lei")
             .select(f"chunk_id, {campos}")
             .eq("numero_lei", numero_lei)
             .range(inicio, inicio + tamanho_pagina - 1)
@@ -150,10 +177,26 @@ def baixar_e_limpar_html(session: requests.Session, url: str) -> str:
     linhas = [re.sub(r"[\s\xa0]+", " ", linha).strip() for linha in texto_limpo.splitlines() if linha.strip()]
     return "\n".join(linhas)
 
+def _artigo_revogado_ou_vetado(texto_oficial: str) -> bool:
+    corpo = re.sub(
+        r"^Art\.?\s*\d+[\sº°o]?(?:-[A-Z])?\.?\s*",
+        "",
+        texto_oficial,
+        flags=re.IGNORECASE,
+    ).strip()
+    if not corpo:
+        return False
+    return bool(re.match(r"^\((?:revogado|vetado|suprimido)[^)]*\)\.?$", corpo, flags=re.IGNORECASE))
+
+
 def fatiar_por_artigos(texto: str, diploma: str, numero_lei: str, areas: list[str]) -> list[dict]:
     chunks_dict = {}
+    livro_atual = ""
+    parte_atual = ""
     titulo_atual = ""
     capitulo_atual = ""
+    secao_atual = ""
+    subsecao_atual = ""
     artigo_atual = None
     buffer_texto = []
 
@@ -164,11 +207,17 @@ def fatiar_por_artigos(texto: str, diploma: str, numero_lei: str, areas: list[st
         if artigo_atual and buffer_texto:
             texto_oficial = " ".join(buffer_texto).strip()
             texto_para_vetor = texto_oficial[:7500]
-            hierarquia = " > ".join(filter(None, [diploma, titulo_atual, capitulo_atual]))
+            hierarquia = " > ".join(
+                filter(
+                    None,
+                    [diploma, parte_atual, livro_atual, titulo_atual, capitulo_atual, secao_atual, subsecao_atual],
+                )
+            )
             conteudo_embedding = f"{hierarquia} | Art. {artigo_atual}: {texto_para_vetor}"
             slug_lei = re.sub(r"\W+", "_", numero_lei)
             num_limpo = re.sub(r"[\sº°o]+", "", artigo_atual.lower())
             chunk_id = f"lei_{slug_lei}_art_{num_limpo}"
+            vigente = not _artigo_revogado_ou_vetado(texto_oficial)
 
             chunks_dict[chunk_id] = {
                 "chunk_id": chunk_id,
@@ -179,19 +228,39 @@ def fatiar_por_artigos(texto: str, diploma: str, numero_lei: str, areas: list[st
                 "hierarquia": hierarquia,
                 "texto_oficial": texto_oficial,
                 "conteudo_embedding": conteudo_embedding,
-                "vigente": True
+                "vigente": vigente
             }
 
     for linha in texto.splitlines():
-        if re.match(r"^TÍTULO\s+[IVXLCDM]+", linha, re.IGNORECASE):
+        if re.match(r"^PARTE\s+(?:GERAL|ESPECIAL|[IVXLCDM]+)", linha, re.IGNORECASE):
+            salvar_artigo()
+            artigo_atual, buffer_texto = None, []
+            parte_atual = linha[:120]
+            livro_atual = titulo_atual = capitulo_atual = secao_atual = subsecao_atual = ""
+        elif re.match(r"^LIVRO\s+[IVXLCDM]+", linha, re.IGNORECASE):
+            salvar_artigo()
+            artigo_atual, buffer_texto = None, []
+            livro_atual = linha[:120]
+            titulo_atual = capitulo_atual = secao_atual = subsecao_atual = ""
+        elif re.match(r"^TÍTULO\s+[IVXLCDM]+", linha, re.IGNORECASE):
             salvar_artigo()
             artigo_atual, buffer_texto = None, []
             titulo_atual = linha[:120]
-            capitulo_atual = ""
+            capitulo_atual = secao_atual = subsecao_atual = ""
         elif re.match(r"^CAPÍTULO\s+[IVXLCDM]+", linha, re.IGNORECASE):
             salvar_artigo()
             artigo_atual, buffer_texto = None, []
             capitulo_atual = linha[:120]
+            secao_atual = subsecao_atual = ""
+        elif re.match(r"^SEÇÃO\s+[IVXLCDM]+", linha, re.IGNORECASE):
+            salvar_artigo()
+            artigo_atual, buffer_texto = None, []
+            secao_atual = linha[:120]
+            subsecao_atual = ""
+        elif re.match(r"^SUBSEÇÃO\s+[IVXLCDM]+", linha, re.IGNORECASE):
+            salvar_artigo()
+            artigo_atual, buffer_texto = None, []
+            subsecao_atual = linha[:120]
         else:
             match = padrao_artigo.match(linha)
             if match:
@@ -215,15 +284,15 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20, max_retr
         textos = [item["conteudo_embedding"] for item in lote]
 
         try:
-            response = ai_client.models.embed_content(
-                model="gemini-embedding-001",
+            response = obter_cliente_gemini_ingestao().models.embed_content(
+                model=DEFAULT_GEMINI_EMBEDDING_MODEL,
                 contents=textos,
                 config=types.EmbedContentConfig(output_dimensionality=768)
             )
             for item, emb in zip(lote, response.embeddings):
                 item["embedding"] = emb.values
 
-            supabase.table("artigos_lei").upsert(lote, on_conflict="chunk_id").execute()
+            obter_supabase_ingestao().table("artigos_lei").upsert(lote, on_conflict="chunk_id").execute()
             print(f"   -> {min(i + batch_size, total)}/{total} artigos sincronizados.")
             i += batch_size
             tentativas = 0
@@ -232,9 +301,10 @@ def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20, max_retr
             erro_str = str(e)
             print(f"   [Detalhe do erro]: {erro_str[:220]}")
             if "429" in erro_str or "RESOURCE_EXHAUSTED" in erro_str:
-                if indice_chave + 1 < len(chaves_gemini):
+                chaves = obter_chaves_ingestao()
+                if indice_chave + 1 < len(chaves):
                     indice_chave += 1
-                    ai_client = genai.Client(api_key=chaves_gemini[indice_chave])
+                    ai_client = genai.Client(api_key=chaves[indice_chave])
                     print(f"\n[Trocando Chave] Alternando para GEMINI_API_KEY_{indice_chave + 1}...")
                     continue
                 if "PerDay" in erro_str or "requests per day" in erro_str.lower():

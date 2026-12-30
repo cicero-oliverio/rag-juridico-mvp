@@ -1,0 +1,30 @@
+[
+  {
+    "id": "consumidor_arrependimento",
+    "area": "Civel",
+    "consulta": "compra online com defeito e direito de arrependimento em 7 dias",
+    "diplomas_esperados": ["Código de Defesa do Consumidor"],
+    "artigos_esperados": ["18", "49"]
+  },
+  {
+    "id": "previdenciario_acidente_carencia",
+    "area": "Previdenciario",
+    "consulta": "acidente de trabalho incapacidade temporária isenção de carência",
+    "diplomas_esperados": ["Lei de Benefícios da Previdência Social"],
+    "artigos_esperados": ["26", "59"]
+  },
+  {
+    "id": "trabalhista_verbas_rescisao",
+    "area": "Trabalhista",
+    "consulta": "dispensa sem justa causa prazo pagamento verbas rescisórias multa",
+    "diplomas_esperados": ["Consolidação das Leis do Trabalho (CLT)"],
+    "artigos_esperados": ["477"]
+  },
+  {
+    "id": "familia_alimentos",
+    "area": "Familia",
+    "consulta": "alimentos provisórios fixação necessidade possibilidade",
+    "diplomas_esperados": ["Código Civil", "Lei de Alimentos"],
+    "artigos_esperados": ["1.694", "4º"]
+  }
+]

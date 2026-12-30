@@ -2,6 +2,7 @@ import os
 import hmac
 import html
 import json
+import re
 from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
@@ -71,9 +72,30 @@ def verificar_autenticacao() -> bool:
 if not verificar_autenticacao():
     st.stop()
 
-for k, v in [("historico", []), ("menu_idx", 0), ("texto_peticao", ""), ("texto_contrato", ""), ("texto_pesquisa", "")]:
+SLUGS_MENU = [
+    "visao-geral",
+    "redacao",
+    "contratos",
+    "pesquisa",
+    "acervo",
+    "tjsp",
+    "resposta-peca",
+]
+SLUG_PARA_INDICE = {slug: idx for idx, slug in enumerate(SLUGS_MENU)}
+
+if "menu_idx" not in st.session_state:
+    slug_url = st.query_params.get("pagina")
+    st.session_state["menu_idx"] = SLUG_PARA_INDICE.get(slug_url, 0)
+
+for k, v in [("historico", []), ("texto_peticao", ""), ("texto_contrato", ""), ("texto_pesquisa", "")]:
     if k not in st.session_state:
         st.session_state[k] = v
+
+
+def navegar_para(indice: int) -> None:
+    st.session_state["menu_idx"] = indice
+    st.query_params["pagina"] = SLUGS_MENU[indice]
+    st.rerun()
 
 @st.cache_data(ttl=600)
 def carregar_metricas():
@@ -85,24 +107,82 @@ except Exception:
     st.warning("Não foi possível carregar as métricas da base legislativa.")
     stats = {"total_artigos": None, "diplomas": []}
 
+def formatar_documento_html(texto_markdown: str) -> str:
+    def _inline(linha_escapada: str) -> str:
+        linha_escapada = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", linha_escapada)
+        linha_escapada = re.sub(r"(?<!\*)\*([^*\n]+?)\*(?!\*)", r"<em>\1</em>", linha_escapada)
+        return linha_escapada
+
+    blocos: list[str] = []
+    itens_lista: list[str] = []
+
+    def _fechar_lista() -> None:
+        if itens_lista:
+            blocos.append("<ul>" + "".join(itens_lista) + "</ul>")
+            itens_lista.clear()
+
+    for linha in texto_markdown.splitlines():
+        limpa = linha.strip()
+        if not limpa:
+            _fechar_lista()
+            continue
+        escapada = html.escape(limpa)
+        if limpa in {"---", "***", "___"}:
+            _fechar_lista()
+            blocos.append("<hr>")
+        elif limpa.startswith("### "):
+            _fechar_lista()
+            blocos.append(f"<h3>{_inline(escapada.removeprefix('### '))}</h3>")
+        elif limpa.startswith("## "):
+            _fechar_lista()
+            blocos.append(f"<h2>{_inline(escapada.removeprefix('## '))}</h2>")
+        elif limpa.startswith("# "):
+            _fechar_lista()
+            blocos.append(f"<h1>{_inline(escapada.removeprefix('# '))}</h1>")
+        elif limpa.startswith("&gt; ") or limpa.startswith("> "):
+            _fechar_lista()
+            conteudo = escapada.removeprefix("&gt; ")
+            blocos.append(f"<blockquote>{_inline(conteudo)}</blockquote>")
+        elif re.match(r"^[-*•]\s+", limpa):
+            conteudo = re.sub(r"^[-*•]\s+", "", escapada)
+            itens_lista.append(f"<li>{_inline(conteudo)}</li>")
+        else:
+            _fechar_lista()
+            blocos.append(f"<p>{_inline(escapada)}</p>")
+
+    _fechar_lista()
+    return "\n".join(blocos)
+
+
 def botao_copiar_js(texto: str, key_id: str = "cp"):
     texto_json = json.dumps(texto)
+    key_seguro = re.sub(r"\W+", "_", key_id)
     fundo_botao = "#24364D" if st.session_state["modo_escuro"] else "#F8FAFC"
     cor_botao = "#E5EDF7" if st.session_state["modo_escuro"] else "#0F172A"
     cor_borda = "#34445A" if st.session_state["modo_escuro"] else "#CBD5E1"
     components.html(f"""
-    <button id="{key_id}" onclick="copy_{key_id}()" style="
+    <button id="{key_seguro}" onclick="copy_{key_seguro}()" style="
         width:100%; height:38px; background:{fundo_botao}; color:{cor_botao};
         border:1px solid {cor_borda}; border-radius:8px; font-family:sans-serif;
         font-size:13px; font-weight:600; cursor:pointer;
     ">📋 Copiar</button>
     <script>
-    function copy_{key_id}() {{
-        navigator.clipboard.writeText({texto_json}).then(() => {{
-            const b = document.getElementById('{key_id}');
+    function copy_{key_seguro}() {{
+        const b = document.getElementById('{key_seguro}');
+        const texto = {texto_json};
+        const confirmar = () => {{
             b.innerText = '✅ Copiado!';
             setTimeout(() => {{ b.innerText = '📋 Copiar'; }}, 2200);
-        }});
+        }};
+        const falhar = () => {{
+            b.innerText = '⚠️ Selecione o texto';
+            setTimeout(() => {{ b.innerText = '📋 Copiar'; }}, 2600);
+        }};
+        if (navigator.clipboard && navigator.clipboard.writeText) {{
+            navigator.clipboard.writeText(texto).then(confirmar).catch(falhar);
+        }} else {{
+            falhar();
+        }}
     }}
     </script>
     """, height=44)
@@ -110,7 +190,7 @@ def botao_copiar_js(texto: str, key_id: str = "cp"):
 def renderizar_resultado(registro: dict, prefixo: str):
     aba_doc, aba_arts = st.tabs(["📄 Documento / Minuta", f"📚 Base Legal ({len(registro['artigos'])})"])
     with aba_doc:
-        c1, c2, c3 = st.columns([2.6, 1, 1.2])
+        c1, c2, c3, c4 = st.columns([2.2, 0.9, 1.1, 0.9])
         with c1:
             st.caption(f"🤖 **{registro.get('motor', 'Multi-LLM')}** • Gerado às {registro['horario']}")
         with c2:
@@ -118,7 +198,7 @@ def renderizar_resultado(registro: dict, prefixo: str):
         with c3:
             if registro["artigos"]:
                 st.download_button(
-                    label="📥 Baixar .docx",
+                    label="📥 .docx",
                     data=gerar_docx(registro["texto"]),
                     file_name=f"lexrag_{prefixo}.docx",
                     mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -126,8 +206,17 @@ def renderizar_resultado(registro: dict, prefixo: str):
                     use_container_width=True,
                     key=f"dl_{prefixo}"
                 )
-        texto_seguro = html.escape(registro["texto"])
-        st.markdown(f'<div class="folha-documento">\n\n{texto_seguro}\n\n</div>', unsafe_allow_html=True)
+        with c4:
+            st.download_button(
+                label="📝 .md",
+                data=registro["texto"].encode("utf-8"),
+                file_name=f"lexrag_{prefixo}.md",
+                mime="text/markdown",
+                use_container_width=True,
+                key=f"dl_md_{prefixo}",
+            )
+        corpo_html = formatar_documento_html(registro["texto"])
+        st.markdown(f'<div class="folha-documento">{corpo_html}</div>', unsafe_allow_html=True)
 
     with aba_arts:
         with st.expander("🧠 Ver Triagem Jurídica da IA", expanded=False):
@@ -182,8 +271,7 @@ with st.sidebar:
                 use_container_width=True,
             ):
                 if st.session_state["menu_idx"] != indice:
-                    st.session_state["menu_idx"] = indice
-                    st.rerun()
+                    navegar_para(indice)
 
     st.divider()
     st.markdown(
@@ -230,25 +318,26 @@ if pagina == "Visão geral":
         with st.container(border=True):
             st.markdown('<div class="workflow-icon">✍️</div><div class="workflow-title">Redação de petições</div><p class="workflow-copy">Redija petições e requerimentos com apoio da legislação e exporte em Word.</p>', unsafe_allow_html=True)
             if st.button("Iniciar Petição →", key="btn_go_1", type="primary", use_container_width=True):
-                st.session_state["menu_idx"] = 1
-                st.rerun()
+                navegar_para(1)
     with m2:
         with st.container(border=True):
             st.markdown('<div class="workflow-icon">📑</div><div class="workflow-title">Análise de contratos</div><p class="workflow-copy">Revise contratos para identificar cláusulas, omissões e riscos jurídicos.</p>', unsafe_allow_html=True)
             if st.button("Auditar Documento →", key="btn_go_2", type="primary", use_container_width=True):
-                st.session_state["menu_idx"] = 2
-                st.rerun()
+                navegar_para(2)
     with m3:
         with st.container(border=True):
             st.markdown('<div class="workflow-icon">🔍</div><div class="workflow-title">Pesquisa jurídica</div><p class="workflow-copy">Encontre artigos de lei aplicáveis à situação que você descreveu.</p>', unsafe_allow_html=True)
             if st.button("Pesquisar Base →", key="btn_go_3", type="primary", use_container_width=True):
-                st.session_state["menu_idx"] = 3
-                st.rerun()
+                navegar_para(3)
 
     if st.session_state["historico"]:
         st.write("")
-        st.markdown("### Atividade recente")
-        st.caption("Documentos criados nesta sessão.")
+        ch1, ch2 = st.columns([4, 1])
+        ch1.markdown("### Atividade recente")
+        ch1.caption("Documentos criados nesta sessão.")
+        if ch2.button("🧹 Limpar histórico", key="clr_hist", use_container_width=True):
+            st.session_state["historico"] = []
+            st.rerun()
         for idx, item in enumerate(st.session_state["historico"]):
             with st.expander(f"[{item['horario']}] {item['titulo']} — {item['relato'][:85]}..."):
                 st.markdown(item["texto"])

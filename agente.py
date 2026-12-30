@@ -11,7 +11,7 @@ from google.genai import types
 from openai import OpenAI
 from supabase import create_client, Client
 from docx import Document
-from docx.shared import Pt
+from docx.shared import Inches, Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from config import (
     AREAS_JURIDICAS,
@@ -349,11 +349,37 @@ def buscar_artigos(supabase: Client, query_texto: str, areas: list[str] | None, 
         return [extrair_json(x) if isinstance(x, str) else x for x in raw]
     return []
 
+def _adicionar_runs_formatados(paragrafo, texto: str, italico_base: bool = False) -> None:
+    partes = re.split(r"(\*\*.*?\*\*|\*[^*\n]+?\*)", texto)
+    for parte in partes:
+        if not parte:
+            continue
+        if parte.startswith("**") and parte.endswith("**") and len(parte) > 4:
+            run = paragrafo.add_run(parte[2:-2])
+            run.bold = True
+            run.italic = italico_base
+        elif parte.startswith("*") and parte.endswith("*") and len(parte) > 2:
+            run = paragrafo.add_run(parte[1:-1])
+            run.italic = True
+        else:
+            run = paragrafo.add_run(parte)
+            run.italic = italico_base
+
+
 def gerar_docx(texto_markdown: str) -> io.BytesIO:
     doc = Document()
     style = doc.styles["Normal"]
     style.font.name = "Times New Roman"
     style.font.size = Pt(12)
+
+    section = doc.sections[0]
+    rodape = section.footer.paragraphs[0]
+    rodape.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    rodape_run = rodape.add_run(
+        "Minuta preliminar gerada pelo LexRAG — confira fatos, prazos e citações antes do uso."
+    )
+    rodape_run.font.size = Pt(8)
+    rodape_run.italic = True
 
     for linha in texto_markdown.splitlines():
         linha_limpa = linha.strip()
@@ -361,20 +387,45 @@ def gerar_docx(texto_markdown: str) -> io.BytesIO:
             doc.add_paragraph("")
             continue
 
-        texto_sem_md = re.sub(r"\*\*(.*?)\*\*", r"\1", linha_limpa)
+        if linha_limpa in {"---", "***", "___"}:
+            p = doc.add_paragraph("_" * 45)
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            continue
 
         if linha_limpa.startswith("# "):
-            p = doc.add_heading(texto_sem_md.replace("# ", ""), level=1)
+            texto_titulo = re.sub(r"\*\*(.*?)\*\*", r"\1", linha_limpa.removeprefix("# ").strip())
+            p = doc.add_heading(texto_titulo, level=1)
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         elif linha_limpa.startswith("## "):
-            doc.add_heading(texto_sem_md.replace("## ", ""), level=2)
+            texto_titulo = re.sub(r"\*\*(.*?)\*\*", r"\1", linha_limpa.removeprefix("## ").strip())
+            doc.add_heading(texto_titulo, level=2)
         elif linha_limpa.startswith("### "):
-            doc.add_heading(texto_sem_md.replace("### ", ""), level=3)
+            texto_titulo = re.sub(r"\*\*(.*?)\*\*", r"\1", linha_limpa.removeprefix("### ").strip())
+            doc.add_heading(texto_titulo, level=3)
+        elif linha_limpa.startswith("> "):
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Inches(0.5)
+            p.paragraph_format.line_spacing = 1.15
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            _adicionar_runs_formatados(p, linha_limpa.removeprefix("> ").strip(), italico_base=True)
+        elif re.match(r"^[-*•]\s+", linha_limpa):
+            conteudo = re.sub(r"^[-*•]\s+", "", linha_limpa)
+            p = doc.add_paragraph(style="List Bullet")
+            p.paragraph_format.line_spacing = 1.3
+            _adicionar_runs_formatados(p, conteudo)
+        elif re.match(r"^\d+[.)]\s+", linha_limpa):
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Inches(0.25)
+            p.paragraph_format.line_spacing = 1.3
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            _adicionar_runs_formatados(p, linha_limpa)
         else:
-            p = doc.add_paragraph(texto_sem_md)
+            p = doc.add_paragraph()
             p.paragraph_format.line_spacing = 1.5
-            if not texto_sem_md.startswith("EXCELENTÍSSIMO"):
+            texto_sem_asteriscos = re.sub(r"\*\*(.*?)\*\*", r"\1", linha_limpa)
+            if not texto_sem_asteriscos.startswith("EXCELENTÍSSIMO"):
                 p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            _adicionar_runs_formatados(p, linha_limpa)
 
     buffer = io.BytesIO()
     doc.save(buffer)

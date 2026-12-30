@@ -35,6 +35,25 @@ class TestAgenteParsingAndDocuments(unittest.TestCase):
         self.assertEqual(documento.paragraphs[-1].text, "Fato importante")
         self.assertEqual(documento.paragraphs[0].style.name, "Heading 1")
 
+    def test_gerar_docx_suporta_listas_citacoes_italico_e_rodape(self):
+        conteudo = (
+            "## Seção\n"
+            "> Citação *em destaque*\n"
+            "- Item **um**\n"
+            "---\n"
+            "Texto final"
+        )
+        arquivo = agente.gerar_docx(conteudo)
+        documento = Document(io.BytesIO(arquivo.getvalue()))
+        textos = [p.text for p in documento.paragraphs]
+
+        self.assertIn("Seção", textos)
+        self.assertIn("Citação em destaque", textos)
+        self.assertIn("Item um", textos)
+        self.assertIn("Texto final", textos)
+        rodape = documento.sections[0].footer.paragraphs[0].text
+        self.assertIn("LexRAG", rodape)
+
 
 class TestAgenteBusca(unittest.TestCase):
     def tearDown(self):
