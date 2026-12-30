@@ -263,12 +263,28 @@ class TestTelasStreamlit(unittest.TestCase):
 
     def test_tela_contratos_valida_documento_vazio(self):
         app = self._rodar(_render_contratos)
+        self.assertTrue(any("Antes de enviar:" in item.value for item in app.markdown))
         app = self._clicar(app, "🔍 Auditar Cláusulas e Riscos Legais")
 
         self.assertIn(
             "Anexe um documento e clique em Ler, ou cole o texto do contrato acima.",
             [aviso.value for aviso in app.warning],
         )
+        self.assertEqual(len(app.exception), 0)
+
+    def test_tela_contratos_exige_consentimento_antes_de_auditar(self):
+        from modulos import contratos
+
+        with patch.object(contratos, "executar_fluxo_juridico") as executar:
+            app = self._rodar(_render_contratos)
+            app.text_area[0].set_value("Cláusula primeira: prazo de 12 meses.")
+            app = self._clicar(app, "🔍 Auditar Cláusulas e Riscos Legais")
+
+        self.assertIn(
+            "Confirme a autorização de envio aos serviços de IA antes de auditar.",
+            [aviso.value for aviso in app.warning],
+        )
+        executar.assert_not_called()
         self.assertEqual(len(app.exception), 0)
 
     def test_tela_pesquisa_valida_consulta_vazia(self):

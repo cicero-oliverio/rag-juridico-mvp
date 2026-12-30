@@ -1,6 +1,7 @@
 from datetime import datetime
 import streamlit as st
 from agente import executar_fluxo_juridico, obter_detalhes_acervo, pesquisar_acervo_direto
+from config import OPCOES_AREA_ACERVO, OPCOES_AREA_FILTRO
 
 def renderizar_pesquisa(provedor_ia: str, renderizar_resultado_fn):
     st.markdown("""
@@ -11,7 +12,7 @@ def renderizar_pesquisa(provedor_ia: str, renderizar_resultado_fn):
     </div>
     """, unsafe_allow_html=True)
 
-    area_pesq = st.selectbox("Filtrar por Área:", ["Automática (IA detecta)", "Civel", "Criminal", "Familia", "Previdenciario", "Trabalhista"])
+    area_pesq = st.selectbox("Filtrar por Área:", OPCOES_AREA_FILTRO)
     duvida = st.text_area(
         "Descreva a situação fática ou dúvida jurídica:",
         value=st.session_state["texto_pesquisa"],
@@ -81,7 +82,7 @@ def renderizar_acervo():
     with cb1:
         termo = st.text_input("Palavra-chave ou instituto (ex: 'arrependimento', 'carência', 'hora extra'):")
     with cb2:
-        area = st.selectbox("Área:", ["Todas", "Civel", "Criminal", "Familia", "Previdenciario", "Trabalhista"])
+        area = st.selectbox("Área:", OPCOES_AREA_ACERVO)
 
     if st.button("Buscar na Legislação", type="primary"):
         if termo.strip():

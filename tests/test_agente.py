@@ -37,6 +37,9 @@ class TestAgenteParsingAndDocuments(unittest.TestCase):
 
 
 class TestAgenteBusca(unittest.TestCase):
+    def tearDown(self):
+        agente.limpar_cache_clientes()
+
     def test_buscar_artigos_usa_embedding_e_busca_hibrida(self):
         supabase = Mock()
         artigos = [{"chunk_id": "art-1"}]
@@ -98,6 +101,9 @@ class TestAgenteBusca(unittest.TestCase):
 
 
 class TestFallbackProvedor(unittest.TestCase):
+    def tearDown(self):
+        agente.limpar_cache_clientes()
+
     def test_provedor_preferido_sem_chave_avanca_para_proximo_configurado(self):
         cliente_openai = Mock()
         cliente_openai.chat.completions.create.return_value.choices = [
@@ -345,6 +351,58 @@ class TestFluxoJuridico(unittest.TestCase):
         self.assertIn("Razões dirigidas ao tribunal competente", prompt_minuta)
         self.assertIn("não afirme tempestividade sem elementos suficientes", prompt_minuta)
         self.assertNotIn("I. DOS FATOS", prompt_minuta)
+        self.assertIn("system_prompt", chamar_llm.call_args_list[0].kwargs)
+        self.assertIn("system_prompt", chamar_llm.call_args_list[1].kwargs)
+
+    def test_fluxo_usa_fallback_quando_json_nao_valida_no_pydantic(self):
+        chamar_llm = Mock(side_effect=[
+            (json.dumps({"areas": "invalido"}), "Gemini"),
+            ("Minuta com fallback", "Gemini"),
+        ])
+        artigo = {"chunk_id": "art-1", "texto_oficial": "Norma aplicável"}
+
+        with (
+            patch.object(agente, "obter_supabase", return_value=Mock()),
+            patch.object(agente, "chamar_llm_com_fallback", chamar_llm),
+            patch.object(agente, "buscar_artigos", return_value=[artigo]),
+        ):
+            plano, _, texto, _ = agente.executar_fluxo_juridico(
+                "Cliente relata atraso na entrega",
+                "Automática (IA detecta)",
+                "Minuta de Petição Completa",
+                "Petição Inicial",
+                "Autor",
+            )
+
+        self.assertEqual(texto, "Minuta com fallback")
+        self.assertEqual(plano["juizo_competente"], "Juízo Competente")
+        self.assertIn("Civel", plano["areas"])
+
+    def test_obter_estatisticas_base_usa_rpc_resumo_acervo(self):
+        supabase = Mock()
+        supabase.rpc.return_value.execute.return_value.data = [
+            {
+                "diploma": "Código Civil",
+                "numero_lei": "10.406/2002",
+                "areas": ["Civel"],
+                "artigos_indexados": 2046,
+                "atualizado_em": "2026-12-29T09:00:00Z",
+            },
+            {
+                "diploma": "CDC",
+                "numero_lei": "8.078/1990",
+                "areas": ["Civel"],
+                "artigos_indexados": 119,
+                "atualizado_em": "2026-12-30T09:00:00Z",
+            },
+        ]
+
+        with patch.object(agente, "obter_supabase", return_value=supabase):
+            stats = agente.obter_estatisticas_base()
+
+        self.assertEqual(stats["total_artigos"], 2165)
+        self.assertEqual(stats["diplomas"], ["CDC", "Código Civil"])
+        self.assertEqual(stats["ultima_atualizacao"], "2026-12-30T09:00:00Z")
 
 
 if __name__ == "__main__":

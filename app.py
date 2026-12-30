@@ -212,7 +212,13 @@ if pagina == "Visão geral":
     k1, k2, k3 = st.columns(3)
     total_artigos = stats["total_artigos"]
     total_diplomas = len(stats["diplomas"]) if total_artigos is not None else "—"
-    k1.markdown(f'<div class="metric-box"><div class="metric-title">📚 &nbsp; ARTIGOS INDEXADOS</div><div class="metric-value">{total_artigos if total_artigos is not None else "—"}</div><div class="metric-foot">Base legislativa disponível</div></div>', unsafe_allow_html=True)
+    ultima_atualizacao = stats.get("ultima_atualizacao")
+    rodape_base = (
+        f"Atualizado em {str(ultima_atualizacao)[:10]}"
+        if ultima_atualizacao
+        else "Base legislativa disponível"
+    )
+    k1.markdown(f'<div class="metric-box"><div class="metric-title">📚 &nbsp; ARTIGOS INDEXADOS</div><div class="metric-value">{total_artigos if total_artigos is not None else "—"}</div><div class="metric-foot">{rodape_base}</div></div>', unsafe_allow_html=True)
     k2.markdown(f'<div class="metric-box"><div class="metric-title">🏛️ &nbsp; DIPLOMAS ATIVOS</div><div class="metric-value">{total_diplomas} leis</div><div class="metric-foot">Busca híbrida RRF + lexical</div></div>', unsafe_allow_html=True)
     k3.markdown(f'<div class="metric-box"><div class="metric-title">🗂️ &nbsp; DOCUMENTOS NA SESSÃO</div><div class="metric-value">{len(st.session_state["historico"])}</div><div class="metric-foot">Exportação Word disponível</div></div>', unsafe_allow_html=True)
 

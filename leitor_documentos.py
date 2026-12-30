@@ -1,8 +1,12 @@
 import os
 import io
+import logging
 from docx import Document
 from google import genai
 from google.genai import types
+from config import DEFAULT_GEMINI_TEXT_MODEL, obter_chaves_gemini
+
+logger = logging.getLogger(__name__)
 
 MAX_PDF_SIZE_BYTES = 20 * 1024 * 1024
 MAX_EXTRACTED_TEXT_CHARS = 60_000
@@ -22,7 +26,7 @@ def extrair_texto_docx(file_bytes: bytes) -> str:
     return "\n".join(partes)
 
 def extrair_texto_multimodal(file_bytes: bytes, mime_type: str) -> str:
-    chaves = [k for k in [os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_API_KEY_2")] if k]
+    chaves = obter_chaves_gemini()
     if not chaves:
         raise ValueError("Chave GEMINI_API_KEY necessária para leitura de PDF e Imagens.")
 
@@ -35,11 +39,11 @@ def extrair_texto_multimodal(file_bytes: bytes, mime_type: str) -> str:
     )
 
     ultimo_erro = None
-    for chave in chaves:
+    for idx, chave in enumerate(chaves, start=1):
         try:
             client = genai.Client(api_key=chave)
             resp = client.models.generate_content(
-                model=os.getenv("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite"),
+                model=os.getenv("GEMINI_TEXT_MODEL", DEFAULT_GEMINI_TEXT_MODEL),
                 contents=[
                     types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
                     prompt_extracao
@@ -49,6 +53,7 @@ def extrair_texto_multimodal(file_bytes: bytes, mime_type: str) -> str:
             if resp.text:
                 return resp.text.strip()
         except Exception as e:
+            logger.warning("Falha na leitura multimodal (chave Gemini %d): %s", idx, e)
             ultimo_erro = e
             continue
 
