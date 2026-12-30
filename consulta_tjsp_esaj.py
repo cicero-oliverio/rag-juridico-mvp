@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import time
 from urllib.parse import parse_qs, urljoin, urlparse
 
 import requests
@@ -9,6 +10,30 @@ from bs4 import BeautifulSoup
 
 URL_CONSULTA_TJSP = "https://esaj.tjsp.jus.br/cpopg/open.do"
 HOST_ESAJ_TJSP = "esaj.tjsp.jus.br"
+MAX_GET_ATTEMPTS = 3
+
+
+def _get_com_tentativas(
+    session: requests.Session,
+    url: str,
+    timeout: tuple[int, int] | int,
+    params: list[tuple[str, str]] | None = None,
+) -> requests.Response:
+    for tentativa in range(MAX_GET_ATTEMPTS):
+        try:
+            return session.get(url, params=params, timeout=timeout)
+        except (
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout,
+        ) as erro:
+            if tentativa == MAX_GET_ATTEMPTS - 1:
+                raise RuntimeError(
+                    "Não foi possível estabelecer uma conexão HTTPS com o e-SAJ "
+                    f"após {MAX_GET_ATTEMPTS} tentativas. Tente novamente ou use o "
+                    "portal oficial; a validação do certificado permanece ativa."
+                ) from erro
+            time.sleep(0.4 * (2 ** tentativa))
+    raise RuntimeError("A consulta ao e-SAJ terminou sem resposta.")
 
 
 def _normalizar_numero_cnj(numero: str) -> tuple[str, str]:
@@ -96,7 +121,11 @@ def consultar_partes_tjsp_esaj(
             "Accept-Language": "pt-BR,pt;q=0.9",
             "User-Agent": "Mozilla/5.0 (compatible; LexRAG/1.0)",
         })
-        pagina_formulario = session.get(URL_CONSULTA_TJSP, timeout=timeout)
+        pagina_formulario = _get_com_tentativas(
+            session,
+            URL_CONSULTA_TJSP,
+            timeout,
+        )
         pagina_formulario.raise_for_status()
         soup = BeautifulSoup(pagina_formulario.text, "html.parser")
         formulario = next(
@@ -125,7 +154,12 @@ def consultar_partes_tjsp_esaj(
             ("dadosConsulta.valorConsulta", numero_formatado),
             ("cdForo", "-1"),
         ]
-        resposta = session.get(url_busca, params=parametros, timeout=timeout)
+        resposta = _get_com_tentativas(
+            session,
+            url_busca,
+            timeout,
+            params=parametros,
+        )
         resposta.raise_for_status()
         if urlparse(resposta.url).hostname != HOST_ESAJ_TJSP:
             raise RuntimeError("A consulta do e-SAJ redirecionou para um endereço inesperado.")

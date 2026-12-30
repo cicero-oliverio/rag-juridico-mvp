@@ -10,7 +10,7 @@ from datajud import (
     consultar_processo_datajud,
     normalizar_numero_cnj,
 )
-from consulta_tjsp_esaj import consultar_partes_tjsp_esaj
+from consulta_tjsp_esaj import URL_CONSULTA_TJSP, consultar_partes_tjsp_esaj
 
 
 def _obter_datajud_api_key() -> str:
@@ -151,6 +151,11 @@ def renderizar_consulta_datajud():
             st.warning(
                 "Os dados do DataJud foram carregados, mas não foi possível consultar "
                 f"as partes no e-SAJ: {erro_esaj['mensagem']}"
+            )
+            st.link_button(
+                "Abrir portal oficial do e-SAJ",
+                URL_CONSULTA_TJSP,
+                key="link_esaj_fallback",
             )
 
     instancias = resultado.get("instancias") or [resultado]

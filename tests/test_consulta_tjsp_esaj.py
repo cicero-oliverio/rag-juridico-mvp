@@ -1,7 +1,9 @@
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
-from consulta_tjsp_esaj import consultar_partes_tjsp_esaj
+import requests
+
+from consulta_tjsp_esaj import _get_com_tentativas, consultar_partes_tjsp_esaj
 
 
 FORMULARIO_HTML = """
@@ -37,6 +39,42 @@ RESULTADO_HTML = """
 
 
 class TestConsultaTjspEsaj(unittest.TestCase):
+    def test_get_repete_falha_tls_transitoria_sem_desativar_validacao(self):
+        resposta = Mock()
+        sessao = Mock()
+        sessao.get.side_effect = [
+            requests.exceptions.SSLError("EOF during TLS handshake"),
+            resposta,
+        ]
+
+        with patch("consulta_tjsp_esaj.time.sleep"):
+            resultado = _get_com_tentativas(
+                sessao,
+                "https://esaj.tjsp.jus.br/cpopg/open.do",
+                (10, 30),
+            )
+
+        self.assertIs(resultado, resposta)
+        self.assertEqual(sessao.get.call_count, 2)
+
+    def test_get_informa_falha_de_conexao_apos_tentativas_limitadas(self):
+        sessao = Mock()
+        sessao.get.side_effect = requests.exceptions.SSLError(
+            "EOF during TLS handshake"
+        )
+
+        with (
+            patch("consulta_tjsp_esaj.time.sleep"),
+            self.assertRaisesRegex(RuntimeError, "após 3 tentativas"),
+        ):
+            _get_com_tentativas(
+                sessao,
+                "https://esaj.tjsp.jus.br/cpopg/open.do",
+                (10, 30),
+            )
+
+        self.assertEqual(sessao.get.call_count, 3)
+
     def test_consulta_extrai_partes_e_detalhes_sem_repetir_tabela_principal(self):
         pagina_formulario = Mock()
         pagina_formulario.url = "https://esaj.tjsp.jus.br/cpopg/open.do"
