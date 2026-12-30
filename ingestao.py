@@ -114,7 +114,70 @@ CATALOGO_LEIS = [
         "numero_lei": "CF/1988",
         "caminho": "constituicao/constituicaocompilado.htm",
         "areas": ["Civel", "Criminal", "Familia", "Previdenciario", "Trabalhista"]
+    },
+    {
+        "diploma": "Lei dos Juizados Especiais",
+        "numero_lei": "9.099/1995",
+        "caminho": "leis/l9099.htm",
+        "areas": ["Civel", "Criminal"]
+    },
+    {
+        "diploma": "Lei de Locações (Inquilinato)",
+        "numero_lei": "8.245/1991",
+        "caminho": "leis/l8245.htm",
+        "areas": ["Civel"]
+    },
+    {
+        "diploma": "Estatuto da Criança e do Adolescente (ECA)",
+        "numero_lei": "8.069/1990",
+        "caminho": "leis/l8069.htm",
+        "areas": ["Familia", "Criminal", "Civel"]
+    },
+    {
+        "diploma": "Estatuto da Pessoa Idosa",
+        "numero_lei": "10.741/2003",
+        "caminho": "leis/2003/l10.741.htm",
+        "areas": ["Civel", "Familia", "Previdenciario"]
+    },
+    {
+        "diploma": "Lei Geral de Proteção de Dados (LGPD)",
+        "numero_lei": "13.709/2018",
+        "caminho": "_ato2015-2018/2018/lei/l13709.htm",
+        "areas": ["Civel", "Trabalhista"]
+    },
+    {
+        "diploma": "Lei de Drogas",
+        "numero_lei": "11.343/2006",
+        "caminho": "_ato2004-2006/2006/lei/l11343.htm",
+        "areas": ["Criminal"]
+    },
+    {
+        "diploma": "Lei de Execução Penal (LEP)",
+        "numero_lei": "7.210/1984",
+        "caminho": "leis/l7210.htm",
+        "areas": ["Criminal"]
+    },
+    {
+        "diploma": "Código de Trânsito Brasileiro (CTB)",
+        "numero_lei": "9.503/1997",
+        "caminho": "leis/l9503compilado.htm",
+        "areas": ["Civel", "Criminal"]
     }
+]
+
+CATALOGO_SUMULAS = [
+    {
+        "diploma": "Súmulas Vinculantes do STF",
+        "numero_lei": "STF-SV",
+        "url": "https://portal.stf.jus.br/jurisprudencia/sumulas/sumulas.asp?pesquisa=S&sistema=vinculantes",
+        "areas": ["Civel", "Criminal", "Familia", "Previdenciario", "Trabalhista"]
+    },
+    {
+        "diploma": "Súmulas do STJ",
+        "numero_lei": "STJ-Sumulas",
+        "url": "https://www.stj.jus.br/sites/portalp/Jurisprudencia/Sumulas",
+        "areas": ["Civel", "Criminal", "Familia", "Previdenciario"]
+    },
 ]
 
 def criar_sessao_http() -> requests.Session:
@@ -274,6 +337,54 @@ def fatiar_por_artigos(texto: str, diploma: str, numero_lei: str, areas: list[st
     salvar_artigo()
     return list(chunks_dict.values())
 
+def fatiar_sumulas(texto: str, diploma: str, numero_lei: str, areas: list[str]) -> list[dict]:
+    chunks_dict = {}
+    sumula_atual = None
+    buffer_texto = []
+
+    padrao_sumula = re.compile(
+        r"^(S[úu]mula(?:\s+Vinculante)?\s*(?:n[º°o.]?\s*)?(\d+))\b\s*[-–:.]?\s*(.*)",
+        re.IGNORECASE,
+    )
+
+    def salvar_sumula():
+        if sumula_atual and buffer_texto:
+            texto_oficial = " ".join(buffer_texto).strip()
+            texto_para_vetor = texto_oficial[:7500]
+            slug_fonte = re.sub(r"\W+", "_", numero_lei).lower()
+            numero_limpo = re.sub(r"\D+", "", sumula_atual)
+            chunk_id = f"sum_{slug_fonte}_{numero_limpo}"
+            vigente = not bool(
+                re.search(r"\((?:cancelada|revogada|superada)[^)]*\)", texto_oficial, re.IGNORECASE)
+            )
+            conteudo_embedding = f"{diploma} | {sumula_atual}: {texto_para_vetor}"
+            chunks_dict[chunk_id] = {
+                "chunk_id": chunk_id,
+                "diploma": diploma,
+                "numero_lei": numero_lei,
+                "artigo": sumula_atual,
+                "areas": areas,
+                "hierarquia": diploma,
+                "texto_oficial": texto_oficial,
+                "conteudo_embedding": conteudo_embedding,
+                "vigente": vigente,
+            }
+
+    for linha in texto.splitlines():
+        match = padrao_sumula.match(linha)
+        if match:
+            salvar_sumula()
+            tipo = "Súmula Vinculante" if "vinculante" in match.group(1).casefold() else "Súmula"
+            sumula_atual = f"{tipo} {match.group(2)}"
+            resto = match.group(3).strip()
+            buffer_texto = [f"{sumula_atual}: {resto}" if resto else sumula_atual]
+        elif sumula_atual:
+            buffer_texto.append(linha)
+
+    salvar_sumula()
+    return list(chunks_dict.values())
+
+
 def gerar_embeddings_e_salvar(chunks: list[dict], batch_size: int = 20, max_retries: int = 3):
     global ai_client, indice_chave
     total = len(chunks)
@@ -346,6 +457,36 @@ if __name__ == "__main__":
                 gerar_embeddings_e_salvar(pendentes)
             else:
                 print("   -> Nada novo a ingerir para esta lei.")
+
+        for fonte in CATALOGO_SUMULAS:
+            print(f"\nVerificando súmulas: {fonte['diploma']} ({fonte['numero_lei']})...")
+            try:
+                existentes = buscar_artigos_existentes(fonte["numero_lei"])
+                texto_sumulas = baixar_e_limpar_html(sessao, fonte["url"])
+                todas_sumulas = fatiar_sumulas(
+                    texto_sumulas,
+                    fonte["diploma"],
+                    fonte["numero_lei"],
+                    fonte["areas"],
+                )
+                if not todas_sumulas:
+                    print(f"   [Aviso] Nenhuma súmula extraída de {fonte['diploma']}; verifique o layout do portal.")
+                    continue
+                pendentes = [
+                    item for item in todas_sumulas
+                    if artigo_precisa_atualizar(item, existentes.get(item["chunk_id"]))
+                ]
+                print(
+                    f"Total extraído: {len(todas_sumulas)} | Já no banco: {len(existentes)} | Pendentes: {len(pendentes)}"
+                )
+                if pendentes:
+                    gerar_embeddings_e_salvar(pendentes)
+                else:
+                    print("   -> Nada novo a ingerir para esta fonte de súmulas.")
+            except CotaDiariaEmbeddingsEsgotada:
+                raise
+            except Exception as erro_sumula:
+                print(f"   [Aviso] Falha ao sincronizar {fonte['diploma']}: {erro_sumula}")
 
         print("\nCatálogo completo sincronizado com o Supabase!")
     except CotaDiariaEmbeddingsEsgotada as erro:

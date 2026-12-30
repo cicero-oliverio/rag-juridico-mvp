@@ -90,6 +90,35 @@ class TestIngestaoHtml(unittest.TestCase):
         self.assertTrue(artigos[0]["vigente"])
         self.assertFalse(artigos[1]["vigente"])
 
+    def test_catalogo_leis_expandido_e_fatiar_sumulas(self):
+        numeros = {lei["numero_lei"] for lei in ingestao.CATALOGO_LEIS}
+        self.assertIn("9.099/1995", numeros)
+        self.assertIn("8.245/1991", numeros)
+        self.assertIn("8.069/1990", numeros)
+        self.assertIn("10.741/2003", numeros)
+        self.assertIn("13.709/2018", numeros)
+        self.assertIn("11.343/2006", numeros)
+        self.assertIn("7.210/1984", numeros)
+        self.assertIn("9.503/1997", numeros)
+        self.assertEqual(len(ingestao.CATALOGO_LEIS), 18)
+
+        texto_sumulas = "\n".join([
+            "Súmula Vinculante 11 - Só é lícito o uso de algemas em casos de resistência.",
+            "Súmula 54 - Os juros moratórios fluem a partir do evento danoso.",
+            "Súmula 999 - Texto antigo. (Cancelada)",
+        ])
+        sumulas = ingestao.fatiar_sumulas(
+            texto_sumulas,
+            "Súmulas de Teste",
+            "STJ-Sumulas",
+            ["Civel"],
+        )
+        self.assertEqual(len(sumulas), 3)
+        self.assertEqual(sumulas[0]["chunk_id"], "sum_stj_sumulas_11")
+        self.assertEqual(sumulas[0]["artigo"], "Súmula Vinculante 11")
+        self.assertTrue(sumulas[1]["vigente"])
+        self.assertFalse(sumulas[2]["vigente"])
+
     def test_artigo_so_atualiza_quando_um_campo_muda(self):
         artigo = {
             "chunk_id": "lei_1_art_1",
