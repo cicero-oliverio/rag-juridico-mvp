@@ -8,6 +8,16 @@ from datajud import (
 )
 
 
+def _obter_datajud_api_key() -> str:
+    chave = (os.getenv("DATAJUD_API_KEY") or "").strip()
+    if chave:
+        return chave
+    try:
+        return str(st.secrets.get("DATAJUD_API_KEY", "") or "").strip()
+    except Exception:
+        return ""
+
+
 def renderizar_consulta_datajud():
     st.markdown("""
     <div class="saas-hero">
@@ -17,11 +27,11 @@ def renderizar_consulta_datajud():
     </div>
     """, unsafe_allow_html=True)
 
-    chave_configurada = bool((os.getenv("DATAJUD_API_KEY") or "").strip())
-    if not chave_configurada:
+    chave_datajud = _obter_datajud_api_key()
+    if not chave_datajud:
         st.info(
             "Para consultar processos, configure a variável `DATAJUD_API_KEY` no arquivo `.env` "
-            "com a chave pública gratuita disponibilizada na documentação oficial do DataJud/CNJ."
+            "ou nos Secrets do Streamlit com a chave pública gratuita do DataJud/CNJ."
         )
 
     aliases_tribunais = {
@@ -51,6 +61,7 @@ def renderizar_consulta_datajud():
             with st.spinner("Consultando base pública do CNJ (DataJud)..."):
                 resultado = consultar_processo_datajud(
                     numero,
+                    api_key=chave_datajud,
                     alias_tribunal=aliases_tribunais[tribunal_escolha],
                 )
             st.session_state["ultimo_datajud"] = resultado

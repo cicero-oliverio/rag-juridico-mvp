@@ -85,6 +85,9 @@ GROQ_API_KEY=
 NVIDIA_API_KEY=
 OPENROUTER_API_KEY=
 
+# Consulta processual pública CNJ / DataJud (opcional)
+DATAJUD_API_KEY=
+
 # Modelos alternativos (opcionais; sobrescrevem os padrões do código)
 GEMINI_TEXT_MODEL=gemini-3.5-flash-lite
 GROQ_MODEL_JSON=openai/gpt-oss-20b

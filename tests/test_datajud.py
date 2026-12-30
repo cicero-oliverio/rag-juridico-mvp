@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from datajud import (
+    _limpar_api_key,
     consultar_processo_datajud,
     formatar_numero_cnj,
     identificar_alias_tribunal,
@@ -10,6 +11,11 @@ from datajud import (
 
 
 class TestDataJud(unittest.TestCase):
+    def test_limpar_api_key_remove_prefixos(self):
+        self.assertEqual(_limpar_api_key("Authorization: APIKey abc123=="), "abc123==")
+        self.assertEqual(_limpar_api_key("APIKey abc123=="), "abc123==")
+        self.assertEqual(_limpar_api_key("  abc123==  "), "abc123==")
+
     def test_normalizar_e_formatar_numero_cnj(self):
         limpo = normalizar_numero_cnj("1234567-89.2025.8.26.0001")
         self.assertEqual(limpo, "12345678920258260001")

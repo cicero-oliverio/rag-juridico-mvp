@@ -74,13 +74,20 @@ def identificar_alias_tribunal(numero_cnj: str) -> str | None:
     return None
 
 
+def _limpar_api_key(valor: str) -> str:
+    limpa = (valor or "").strip()
+    limpa = re.sub(r"^Authorization\s*:\s*", "", limpa, flags=re.IGNORECASE).strip()
+    limpa = re.sub(r"^APIKey\s+", "", limpa, flags=re.IGNORECASE).strip()
+    return limpa
+
+
 def consultar_processo_datajud(
     numero_cnj: str,
     api_key: str | None = None,
     alias_tribunal: str | None = None,
     timeout: int = 25,
 ) -> dict:
-    chave = (api_key or os.getenv("DATAJUD_API_KEY") or "").strip()
+    chave = _limpar_api_key(api_key or os.getenv("DATAJUD_API_KEY") or "")
     if not chave:
         raise ValueError(
             "Variável DATAJUD_API_KEY não configurada. Gere a chave pública gratuita "
