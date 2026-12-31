@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Generator
 from contextlib import contextmanager
-from functools import lru_cache
+import os
 from pathlib import Path
-from typing import Generator, Literal
+from typing import Any
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -161,20 +162,13 @@ class Settings(BaseSettings):
         return [p for p in self.provedores_ordem_padrao if self.tem_chave(p)]
 
 
-# Variável global para o singleton (permite override em testes)
-_settings: Settings | None = None
+# Singleton carregado uma única vez; patches em ambiente de processo exigem reset explícito.
+_settings: Settings = Settings()  # type: ignore[call-arg]  # BaseSettings lê os campos do ambiente.
 
 
 def get_settings() -> Settings:
-    """Instância singleton das configurações (cacheada)."""
-    global _settings
-    if _settings is None:
-        _settings = Settings()
+    """Retorna a instância singleton das configurações."""
     return _settings
-
-
-# Inicializar singleton ao importar o módulo
-_settings = Settings()
 
 AREAS_JURIDICAS = _settings.areas_juridicas
 OPCOES_AREA_FILTRO = _settings.opcoes_area_filtro
@@ -190,22 +184,26 @@ DEFAULT_OPENROUTER_MODEL = _settings.openrouter_model
 
 
 def obter_chaves_gemini() -> list[str]:
-    """Função legada mantida para compatibilidade."""
-    return _settings.obter_chaves_gemini()
+    """Retorna chaves Gemini considerando alterações do ambiente em runtime."""
+    settings = get_settings()
+    chaves = (
+        os.getenv("GEMINI_API_KEY", settings.gemini_api_key),
+        os.getenv("GEMINI_API_KEY_2", settings.gemini_api_key_2),
+    )
+    return [chave for chave in chaves if chave]
 
 
 # ──────────────────────────────────────────────
 # Helpers para testes (permitem override temporário)
 # ──────────────────────────────────────────────
 def _reset_settings_cache() -> None:
-    """Reseta o singleton para forçar recarregamento do .env (útil em testes)."""
+    """Recarrega as configurações do ambiente (útil em testes)."""
     global _settings
-    _settings = None
-    get_settings()
+    _settings = Settings()  # type: ignore[call-arg]  # BaseSettings lê os campos do ambiente.
 
 
 @contextmanager
-def _override_settings(**kwargs) -> Generator[Settings, None, None]:
+def _override_settings(**kwargs: Any) -> Generator[Settings, None, None]:
     """
     Context manager para sobrescrever settings temporariamente em testes.
     
@@ -219,13 +217,25 @@ def _override_settings(**kwargs) -> Generator[Settings, None, None]:
     
     # Salvar estado original
     original_settings = _settings
-    
-    # Criar nova instância com overrides e atualizar variável global
+    env_names = {name.upper(): os.environ.get(name.upper()) for name in kwargs}
+
+    # Criar nova instância com overrides e atualizar a configuração global.
     overridden = Settings(**kwargs)
     _settings = overridden
-    
+    for name, value in kwargs.items():
+        env_name = name.upper()
+        if isinstance(value, (tuple, list)):
+            os.environ[env_name] = ",".join(str(item) for item in value)
+        else:
+            os.environ[env_name] = str(value)
+
     try:
         yield overridden
     finally:
-        # Restaurar estado original
+        # Restaurar ambiente e configuração originais.
+        for env_name, value in env_names.items():
+            if value is None:
+                os.environ.pop(env_name, None)
+            else:
+                os.environ[env_name] = value
         _settings = original_settings

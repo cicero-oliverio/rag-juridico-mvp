@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from typing import Any
+
 import requests
 
 
@@ -27,10 +29,10 @@ def _calcular_pascoa(ano: int) -> date:
     h = (19 * a + b - d - g + 15) % 30
     i = c // 4
     k = c % 4
-    l = (32 + 2 * e + 2 * i - h - k) % 7
-    m = (a + 11 * h + 22 * l) // 451
-    mes = (h + l - 7 * m + 114) // 31
-    dia = ((h + l - 7 * m + 114) % 31) + 1
+    l_valor = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l_valor) // 451
+    mes = (h + l_valor - 7 * m + 114) // 31
+    dia = ((h + l_valor - 7 * m + 114) % 31) + 1
     return date(ano, mes, dia)
 
 
@@ -65,7 +67,7 @@ def calcular_prazo_processual(
     dias: int,
     modo: str = "uteis",
     feriados_extras: set[date] | None = None,
-) -> dict:
+) -> dict[str, Any]:
     if dias < 1:
         raise ValueError("O prazo deve ter pelo menos 1 dia.")
     if modo not in {"uteis", "corridos"}:
@@ -115,7 +117,7 @@ def consultar_serie_bcb(
     data_inicio: date,
     data_fim: date,
     timeout: int = 20,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     if data_inicio > data_fim:
         raise ValueError("A data inicial deve ser anterior ou igual à data final.")
 
@@ -135,9 +137,9 @@ def consultar_serie_bcb(
 
 def calcular_correcao_monetaria(
     valor_inicial: float,
-    indices_mensais: list[dict],
+    indices_mensais: list[dict[str, Any]],
     juros_mensal_pct: float = 0.0,
-) -> dict:
+) -> dict[str, Any]:
     if valor_inicial < 0:
         raise ValueError("O valor inicial não pode ser negativo.")
     if juros_mensal_pct < 0:

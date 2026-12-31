@@ -1,7 +1,8 @@
 import difflib
+from typing import Any
 
 
-def comparar_textos(texto_v1: str, texto_v2: str) -> dict:
+def comparar_textos(texto_v1: str, texto_v2: str) -> dict[str, Any]:
     linhas_v1 = (texto_v1 or "").splitlines()
     linhas_v2 = (texto_v2 or "").splitlines()
 
@@ -43,7 +44,9 @@ def comparar_textos(texto_v1: str, texto_v2: str) -> dict:
     }
 
 
-def formatar_diff_para_auditoria(resultado_diff: dict, rotulo_v1: str = "v1", rotulo_v2: str = "v2") -> str:
+def formatar_diff_para_auditoria(
+    resultado_diff: dict[str, Any], rotulo_v1: str = "v1", rotulo_v2: str = "v2"
+) -> str:
     return (
         f"COMPARAÇÃO ENTRE VERSÕES ({rotulo_v1} -> {rotulo_v2})\n"
         f"Similaridade: {resultado_diff['similaridade'] * 100:.1f}% | "

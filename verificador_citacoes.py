@@ -1,4 +1,5 @@
 import re
+from typing import Any
 
 _PADRAO_ARTIGO_UNICO = re.compile(
     r"\b(?:arts?\.?|artigos?)\s+(\d{1,4}(?:\.\d{3})*(?:\s*[º°o])?(?:-[A-Za-z])?)",
@@ -49,7 +50,9 @@ def extrair_citacoes_artigos(texto: str) -> list[str]:
     return resultado
 
 
-def verificar_citacoes(texto: str, artigos_recuperados: list[dict]) -> dict:
+def verificar_citacoes(
+    texto: str, artigos_recuperados: list[dict[str, Any]]
+) -> dict[str, Any]:
     indice_base: dict[str, list[str]] = {}
     for art in artigos_recuperados or []:
         art_num = str(art.get("artigo") or "").strip()

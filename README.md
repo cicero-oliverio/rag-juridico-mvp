@@ -180,6 +180,16 @@ Com as dependências do projeto instaladas, execute a suíte:
 python -m unittest discover -s tests -v
 ```
 
+Para executar as verificações de qualidade localmente:
+
+```bash
+python -m pip install -r requirements-dev.txt
+ruff check .
+mypy
+```
+
+Os workflows `tests.yml` e `lint.yml` executam automaticamente testes, lint e type-check em pushes e pull requests para `main`. O mypy está em modo `strict` para os módulos tipados em `pyproject.toml`; a cobertura será ampliada gradualmente para os demais módulos.
+
 Os testes usam `unittest` e o teste de interface usa o `AppTest` já incluído no Streamlit. Cobrem ingestão e atualização de artigos, parsing/classificação da pesquisa TJSP, fallback de busca e fluxo jurídico, leitura de DOCX/PDF e estados de validação das telas. Chamadas a Gemini, Supabase e TJSP são simuladas nos testes automatizados.
 
 ## 🗂️ Estrutura do projeto
