@@ -7,6 +7,7 @@ from calculadoras import (
     calcular_prazo_processual,
     consultar_serie_bcb,
 )
+from modulos.ui import renderizar_dataframe
 
 
 def _parsear_feriados_extras(texto: str) -> set[date]:
@@ -103,6 +104,10 @@ def renderizar_calculadoras():
                             f"• Fator: {res['fator_acumulado']:.6f}"
                         )
                         with st.expander("Ver memória de cálculo mensal"):
-                            st.dataframe(res["detalhes"], use_container_width=True, hide_index=True)
+                            renderizar_dataframe(
+                                res["detalhes"],
+                                use_container_width=True,
+                                hide_index=True,
+                            )
             except (ValueError, RuntimeError, requests.RequestException) as erro:
                 st.error(f"Não foi possível calcular a atualização monetária: {erro}")

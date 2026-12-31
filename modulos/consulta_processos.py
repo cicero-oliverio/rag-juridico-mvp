@@ -11,6 +11,7 @@ from datajud import (
     normalizar_numero_cnj,
 )
 from consulta_tjsp_esaj import URL_CONSULTA_TJSP, consultar_partes_tjsp_esaj
+from modulos.ui import renderizar_dataframe
 
 
 def _obter_datajud_api_key() -> str:
@@ -242,7 +243,7 @@ def renderizar_consulta_datajud():
                 }
                 for parte in consulta_esaj["partes"]
             ]
-            st.dataframe(linhas_partes, use_container_width=True, hide_index=True)
+            renderizar_dataframe(linhas_partes, use_container_width=True, hide_index=True)
             st.link_button("Abrir processo no e-SAJ", consulta_esaj["url_fonte"])
         elif numero_proc_digitos[13:16] != "826":
             st.caption(
@@ -278,7 +279,7 @@ def renderizar_consulta_datajud():
                 if not termo or termo in " ".join(str(v) for v in m.values()).casefold()
             ]
             st.caption(f"Exibindo {len(filtrados)} de {len(movimentos)} movimentação(ões), da mais recente para a mais antiga.")
-            st.dataframe(filtrados, use_container_width=True, hide_index=True)
+            renderizar_dataframe(filtrados, use_container_width=True, hide_index=True)
 
     with aba_json:
         st.caption("Retorno integral (`_source`) fornecido pela API pública do DataJud/CNJ para esta instância.")

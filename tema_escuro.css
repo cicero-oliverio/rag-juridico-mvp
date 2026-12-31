@@ -94,6 +94,56 @@ section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) butt
     color: var(--ink);
 }
 
+[data-baseweb="popover"] > div,
+[data-testid="stDateInputField"] {
+    border-color: var(--line) !important;
+    background-color: #152235 !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stDateInputField"] [role="spinbutton"] {
+    color: var(--ink) !important;
+}
+
+[data-testid="stDateInputCalendar"] {
+    border-color: var(--line) !important;
+    background-color: var(--surface) !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stDateInputCalendar"] [role="application"],
+[data-testid="stDateInputCalendar"] header,
+[data-testid="stDateInputCalendar"] [role="grid"] {
+    background-color: var(--surface) !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stDateInputCalendar"] button {
+    color: var(--ink) !important;
+}
+
+[data-testid="stDateInputCalendar"] [role="gridcell"] button {
+    background-color: transparent !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stDateInputCalendar"] [role="gridcell"][aria-selected="true"] button {
+    background-color: var(--blue) !important;
+    color: var(--canvas) !important;
+}
+
+[data-testid="stDateInputCalendar"] [role="gridcell"] button:disabled {
+    color: var(--muted) !important;
+    opacity: 0.65;
+}
+
+[data-testid="stDateInput"] button,
+[data-testid="stNumberInput"] button {
+    border-color: var(--line) !important;
+    background-color: #24364d !important;
+    color: var(--ink) !important;
+}
+
 [role="option"] {
     color: var(--ink);
 }
@@ -124,6 +174,12 @@ section[data-testid="stSidebar"] [role="group"]:has(input[role="combobox"]) butt
     border-color: var(--line);
     background: #24364d;
     color: var(--ink);
+}
+
+[data-testid="stLinkButton"] a {
+    border-color: var(--line) !important;
+    background: #24364d !important;
+    color: var(--ink) !important;
 }
 
 section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {
@@ -195,6 +251,64 @@ section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
     border-color: var(--line);
 }
 
+[data-testid="stDataFrameResizable"] {
+    border-color: var(--line) !important;
+    background-color: var(--surface) !important;
+}
+
+[data-testid="stDataFrame"] [data-testid="stElementToolbarButtonContainer"] {
+    background-color: var(--surface) !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stDataFrame"] [data-testid="glideDataEditor"],
+[data-testid="stDataFrame"] .stDataFrameGlideDataEditor {
+    --gdg-accent-color: var(--blue) !important;
+    --gdg-accent-fg: var(--canvas) !important;
+    --gdg-accent-light: rgba(123, 168, 255, 0.16) !important;
+    --gdg-text-dark: var(--ink) !important;
+    --gdg-text-medium: rgba(229, 237, 247, 0.8) !important;
+    --gdg-text-light: rgba(229, 237, 247, 0.6) !important;
+    --gdg-text-bubble: var(--ink) !important;
+    --gdg-bg-icon-header: var(--muted) !important;
+    --gdg-fg-icon-header: var(--ink) !important;
+    --gdg-text-header: var(--ink) !important;
+    --gdg-text-group-header: var(--ink) !important;
+    --gdg-bg-group-header: var(--surface) !important;
+    --gdg-bg-group-header-hovered: #24364d !important;
+    --gdg-text-header-selected: var(--ink) !important;
+    --gdg-bg-cell: var(--canvas) !important;
+    --gdg-bg-cell-medium: var(--canvas) !important;
+    --gdg-bg-header: var(--surface) !important;
+    --gdg-bg-header-has-focus: #24364d !important;
+    --gdg-bg-header-hovered: #24364d !important;
+    --gdg-bg-bubble: #24364d !important;
+    --gdg-bg-bubble-selected: #34445a !important;
+    --gdg-bg-search-result: rgba(123, 168, 255, 0.16) !important;
+    --gdg-border-color: var(--line) !important;
+    --gdg-horizontal-border-color: var(--line) !important;
+    --gdg-drilldown-border: #50647e !important;
+    --gdg-link-color: var(--blue) !important;
+    --gdg-resize-indicator-color: var(--blue) !important;
+}
+
+/* Streamlit's dataframe header is painted on a canvas using the static app theme. */
+[data-testid="stDataFrame"] .stDataFrameGlideDataEditor canvas:nth-of-type(2) {
+    filter: invert(0.9) hue-rotate(180deg) brightness(1.1);
+}
+
+[data-testid="stVegaLiteChart"] svg {
+    background-color: var(--canvas) !important;
+}
+
+[data-testid="stVegaLiteChart"] svg text {
+    fill: var(--muted) !important;
+}
+
+[data-testid="stVegaLiteChart"] svg .role-axis-grid line {
+    stroke: var(--line) !important;
+}
+
 [data-testid="stTable"] table,
 [data-testid="stTable"] th,
 [data-testid="stTable"] td {
@@ -206,6 +320,30 @@ section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
 [data-testid="stAlert"] {
     border-color: var(--line);
     background-color: var(--surface);
+    color: var(--ink);
+}
+
+[data-testid="stAlert"] [data-testid="stAlertContainer"] {
+    border-color: var(--line) !important;
+    background-color: var(--surface) !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stAlert"] [data-testid="stAlertContainer"] p,
+[data-testid="stAlert"] [data-testid="stAlertContainer"] svg {
+    color: var(--ink) !important;
+}
+
+[data-testid="stStatusWidget"],
+[data-testid="stToast"] {
+    border-color: var(--line) !important;
+    background-color: var(--surface) !important;
+    color: var(--ink) !important;
+}
+
+[data-testid="stMetricLabel"],
+[data-testid="stMetricValue"],
+[data-testid="stMetricDelta"] {
     color: var(--ink);
 }
 

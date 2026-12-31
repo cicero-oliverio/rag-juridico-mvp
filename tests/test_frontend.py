@@ -120,6 +120,14 @@ def _render_acervo():
     renderizar_acervo()
 
 
+def _render_acervo_escuro():
+    import streamlit as st
+    from modulos.pesquisa_acervo import renderizar_acervo
+
+    st.session_state["modo_escuro"] = True
+    renderizar_acervo()
+
+
 def _render_analise_decisoes():
     from modulos.analise_decisoes_tjsp import renderizar_analise_decisoes
 
@@ -450,11 +458,12 @@ class TestTelasStreamlit(unittest.TestCase):
                 return_value=[{"diploma": "Código de Teste", "artigo": "1º"}],
             ) as pesquisar,
         ):
-            app = self._rodar(_render_acervo)
+            app = self._rodar(_render_acervo_escuro)
             app.text_input[0].set_value("termo")
             app = self._clicar(app, "Buscar na Legislação")
 
         pesquisar.assert_called_once_with("termo", "Todas", limite=12)
+        self.assertEqual(app.dataframe[0].value.iloc[0]["Diploma"], "Código de Teste")
         self.assertEqual(len(app.exception), 0)
 
     def test_aplicacao_principal_renderiza_dashboard_sem_acessar_servicos_reais(self):
@@ -470,9 +479,19 @@ class TestTelasStreamlit(unittest.TestCase):
         ):
             app = AppTest.from_file(str(caminho_app), default_timeout=10)
             app.session_state["autenticado"] = True
+            app.session_state["modo_escuro"] = True
             app.run()
 
         self.assertEqual(len(app.exception), 0)
+        css_escuro = "\n".join(
+            item.value for item in app.markdown if "<style>" in item.value
+        )
+        self.assertIn('[data-testid="stDateInputCalendar"]', css_escuro)
+        self.assertIn(
+            '[data-testid="stAlert"] [data-testid="stAlertContainer"]',
+            css_escuro,
+        )
+        self.assertIn('[data-testid="stVegaLiteChart"] svg', css_escuro)
         self.assertTrue(
             any("Inteligência jurídica, em um só lugar." in item.value for item in app.markdown)
         )

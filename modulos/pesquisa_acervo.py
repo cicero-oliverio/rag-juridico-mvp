@@ -2,6 +2,7 @@ from datetime import datetime
 import streamlit as st
 from agente import executar_fluxo_juridico, obter_detalhes_acervo, pesquisar_acervo_direto
 from config import OPCOES_AREA_ACERVO, OPCOES_AREA_FILTRO
+from modulos.ui import renderizar_dataframe
 
 def renderizar_pesquisa(provedor_ia: str, renderizar_resultado_fn):
     st.markdown("""
@@ -74,7 +75,7 @@ def renderizar_acervo():
         detalhes = []
     if detalhes:
         st.subheader("🏛️ Diplomas Legislativos na Base")
-        st.dataframe(detalhes, use_container_width=True, hide_index=True)
+        renderizar_dataframe(detalhes, use_container_width=True, hide_index=True)
 
     st.divider()
     st.subheader("🔎 Busca Direta de Artigos (Sem uso de LLM)")

@@ -12,6 +12,7 @@ from jurisprudencia_tjsp import (
     resumir_por,
     resumir_resultados,
 )
+from modulos.ui import renderizar_dataframe
 
 
 def renderizar_analise_decisoes():
@@ -214,13 +215,21 @@ def renderizar_analise_decisoes():
         {item["Resultado"]: item["Quantidade"] for item in resumo_geral},
         horizontal=True,
     )
-    st.dataframe(resumo_geral, use_container_width=True, hide_index=True)
+    renderizar_dataframe(resumo_geral, use_container_width=True, hide_index=True)
 
     aba_magistrados, aba_varas = st.tabs(["Por magistrado", "Por vara"])
     with aba_magistrados:
-        st.dataframe(resumir_por(decisoes_filtradas, "magistrado"), use_container_width=True, hide_index=True)
+        renderizar_dataframe(
+            resumir_por(decisoes_filtradas, "magistrado"),
+            use_container_width=True,
+            hide_index=True,
+        )
     with aba_varas:
-        st.dataframe(resumir_por(decisoes_filtradas, "vara"), use_container_width=True, hide_index=True)
+        renderizar_dataframe(
+            resumir_por(decisoes_filtradas, "vara"),
+            use_container_width=True,
+            hide_index=True,
+        )
 
     with st.expander("Ver metadados e classificação de cada resultado"):
         for indice, decisao in enumerate(decisoes_filtradas, start=1):
