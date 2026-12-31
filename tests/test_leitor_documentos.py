@@ -5,14 +5,18 @@ from unittest.mock import Mock, patch
 
 from docx import Document
 
-from leitor_documentos import MAX_PDF_SIZE_BYTES
-
+# Configurar ambiente de teste ANTES de importar módulos que usam config
 os.environ.update({
     "GEMINI_API_KEY": "test-key",
     "GEMINI_API_KEY_2": "",
+    "SUPABASE_URL": "https://example.supabase.co",
+    "SUPABASE_KEY": "test-key",
+    "APP_PASSWORD": "test-password",
 })
 
 import leitor_documentos
+from leitor_documentos import MAX_PDF_SIZE_BYTES
+from config import _reset_settings_cache, _override_settings
 
 
 class TestLeitorDocumentos(unittest.TestCase):
@@ -188,34 +192,33 @@ class TestLeitorDocumentos(unittest.TestCase):
         segunda = Mock()
         segunda.models.generate_content.return_value.text = "  texto lido  "
 
-        with (
-            patch.dict(
-                os.environ,
-                {"GEMINI_API_KEY": "chave-1", "GEMINI_API_KEY_2": "chave-2"},
-            ),
-            patch(
+        # Usar override temporário das settings para testar múltiplas chaves
+        with _override_settings(
+            gemini_api_key="chave-1",
+            gemini_api_key_2="chave-2",
+        ):
+            with patch(
                 "leitor_documentos.genai.Client",
                 side_effect=[primeira, segunda],
-            ) as criar_cliente,
-        ):
-            resultado = leitor_documentos.extrair_texto_multimodal(
-                b"imagem",
-                "image/png",
-            )
+            ) as criar_cliente:
+                resultado = leitor_documentos.extrair_texto_multimodal(
+                    b"imagem",
+                    "image/png",
+                )
 
         self.assertEqual(resultado, "texto lido")
         self.assertEqual(criar_cliente.call_count, 2)
 
     def test_leitura_multimodal_sem_chaves_falha_explicitamente(self):
-        with patch.dict(
-            os.environ,
-            {"GEMINI_API_KEY": "", "GEMINI_API_KEY_2": ""},
-        ):
+        # Usar override temporário das settings para testar sem chaves
+        with _override_settings(gemini_api_key="", gemini_api_key_2=""):
             with self.assertRaisesRegex(ValueError, "GEMINI_API_KEY"):
                 leitor_documentos.extrair_texto_multimodal(
                     b"pdf",
                     "application/pdf",
                 )
+        # Resetar cache para não afetar outros testes
+        _reset_settings_cache()
 
 
 if __name__ == "__main__":
