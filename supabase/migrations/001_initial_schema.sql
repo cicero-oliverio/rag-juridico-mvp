@@ -19,6 +19,7 @@ create table if not exists public.artigos_lei (
         to_tsvector(
             'portuguese',
             coalesce(diploma, '') || ' ' ||
+            coalesce(numero_lei, '') || ' ' ||
             coalesce(artigo, '') || ' ' ||
             coalesce(hierarquia, '') || ' ' ||
             coalesce(texto_oficial, '')

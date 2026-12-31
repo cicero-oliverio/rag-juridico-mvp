@@ -114,7 +114,7 @@ Também espera estas funções RPC:
 - `buscar_artigos_hibrido`, chamada com `query_text`, `query_embedding`, `filtro_areas` e `match_count`;
 - `buscar_artigos_lexical`, chamada com `query_text`, `filtro_areas` e `match_count`.
 
-**As migrações SQL e definições dessas RPCs não estão versionadas neste repositório.** Configure a tabela, índices, permissões e funções no Supabase antes de usar pesquisa e ingestão. A aplicação tenta a busca lexical quando a busca híbrida falha.
+As migrações em [`supabase/migrations/`](./supabase/migrations/) definem a tabela, índices e RPCs. Aplique-as em ordem no projeto Supabase antes de usar pesquisa e ingestão. Se o banco já estiver configurado, aplique a migração `003_indexar_numero_lei.sql` para incluir números de leis no índice textual e permitir buscas como `Lei nº 8.245/1991`; os artigos existentes são reindexados pela própria migração, sem nova ingestão. A aplicação tenta a busca lexical quando a busca híbrida falha.
 
 ## ▶️ Executar localmente
 
@@ -151,6 +151,8 @@ O script [ingestao.py](./ingestao.py):
 3. Gera embeddings Gemini de 768 dimensões.
 4. Faz upsert no Supabase por `chunk_id`.
 5. Compara artigos existentes e processa somente artigos novos ou alterados.
+
+Se uma lei do catálogo não aparecer no acervo legislativo, execute a ingestão para sincronizar seus artigos.
 
 Para executar manualmente:
 
