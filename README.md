@@ -107,6 +107,7 @@ O código espera uma tabela chamada `artigos_lei`, contendo os campos usados pel
 
 - `id`, `chunk_id`, `diploma`, `numero_lei`, `artigo`, `areas`;
 - `hierarquia`, `texto_oficial`, `conteudo_embedding`, `vigente`;
+- `status_ingestao` e `motivo_atualizacao`, para identificar a última inserção ou atualização;
 - `embedding` vetorial com **768 dimensões**.
 
 Também espera estas funções RPC:
@@ -114,7 +115,7 @@ Também espera estas funções RPC:
 - `buscar_artigos_hibrido`, chamada com `query_text`, `query_embedding`, `filtro_areas` e `match_count`;
 - `buscar_artigos_lexical`, chamada com `query_text`, `filtro_areas` e `match_count`.
 
-As migrações em [`supabase/migrations/`](./supabase/migrations/) definem a tabela, índices e RPCs. Aplique-as em ordem no projeto Supabase antes de usar pesquisa e ingestão. Se o banco já estiver configurado, aplique a migração `003_indexar_numero_lei.sql` para incluir números de leis no índice textual e permitir buscas como `Lei nº 8.245/1991`; os artigos existentes são reindexados pela própria migração, sem nova ingestão. A aplicação tenta a busca lexical quando a busca híbrida falha.
+As migrações em [`supabase/migrations/`](./supabase/migrations/) definem a tabela, índices e RPCs. Aplique-as em ordem no projeto Supabase antes de usar pesquisa e ingestão. Se o banco já estiver configurado, aplique as migrações `003_indexar_numero_lei.sql` e `004_auditoria_ingestao_artigos.sql`; a primeira inclui números de leis no índice textual e reindexa os artigos existentes sem nova ingestão, e a segunda adiciona os campos de auditoria da ingestão. A aplicação tenta a busca lexical quando a busca híbrida falha.
 
 ## ▶️ Executar localmente
 
@@ -150,7 +151,7 @@ O script [ingestao.py](./ingestao.py):
 2. Extrai e separa o texto por artigos.
 3. Gera embeddings Gemini de 768 dimensões.
 4. Faz upsert no Supabase por `chunk_id`.
-5. Compara artigos existentes e processa somente artigos novos ou alterados.
+5. Compara artigos existentes e processa somente artigos novos ou alterados, registrando `status_ingestao` e os campos modificados em `motivo_atualizacao`. Esses campos refletem a última inserção/atualização, não um histórico de todas as execuções; registros anteriores à migração ficam sem motivo retroativo.
 
 Se uma lei do catálogo não aparecer no acervo legislativo, execute a ingestão para sincronizar seus artigos.
 

@@ -39,6 +39,23 @@ class TestIngestaoHtml(unittest.TestCase):
         self.assertEqual([artigo["artigo"] for artigo in artigos], ["1º", "2º"])
         self.assertIn("direito à proteção", artigos[1]["texto_oficial"])
 
+    def test_html_sem_charset_usa_windows_1252_quando_nao_for_utf8(self):
+        response = requests.Response()
+        response.status_code = 200
+        response.headers["Content-Type"] = "text/html"
+        response._content = (
+            "<html><body>locações dos imóveis urbanos e a Presidência.</body></html>"
+        ).encode("windows-1252")
+
+        session = Mock()
+        session.get.return_value = response
+
+        texto = baixar_e_limpar_html(session, "https://example.test/lei.htm")
+
+        self.assertIn("locações dos imóveis urbanos", texto)
+        self.assertIn("Presidência", texto)
+        self.assertNotIn("locaçőes", texto)
+
     def test_fatia_artigos_e_preserva_hierarquia_sem_texto_revogado(self):
         texto = "\n".join([
             "TÍTULO I",
@@ -119,21 +136,50 @@ class TestIngestaoHtml(unittest.TestCase):
         self.assertTrue(sumulas[1]["vigente"])
         self.assertFalse(sumulas[2]["vigente"])
 
-    def test_artigo_so_atualiza_quando_um_campo_muda(self):
+    def test_pendentes_registram_status_e_motivo_e_ignoram_inalterados(self):
         artigo = {
             "chunk_id": "lei_1_art_1",
-            "texto_oficial": "Texto atual",
+            "diploma": "Lei de teste",
+            "numero_lei": "1/2000",
+            "artigo": "1º",
             "areas": ["Civel"],
+            "hierarquia": "Lei de teste",
+            "texto_oficial": "Texto atual",
+            "conteudo_embedding": "Lei de teste | Art. 1º: Texto atual",
+            "vigente": True,
+        }
+        existente = artigo.copy()
+        artigos = [
+            artigo.copy(),
+            {**artigo, "chunk_id": "lei_1_art_2", "texto_oficial": "Texto novo"},
+            {**artigo, "chunk_id": "lei_1_art_3"},
+        ]
+        existentes = {
+            "lei_1_art_1": existente,
+            "lei_1_art_2": {**existente, "texto_oficial": "Texto anterior"},
         }
 
-        self.assertFalse(ingestao.artigo_precisa_atualizar(artigo, artigo.copy()))
-        self.assertTrue(
-            ingestao.artigo_precisa_atualizar(
-                artigo,
-                {**artigo, "texto_oficial": "Texto anterior"},
-            )
+        pendentes, novos, atualizados = ingestao.preparar_artigos_pendentes(
+            artigos,
+            existentes,
         )
-        self.assertTrue(ingestao.artigo_precisa_atualizar(artigo, None))
+
+        self.assertEqual(novos, 1)
+        self.assertEqual(atualizados, 1)
+        self.assertEqual(
+            [artigo["chunk_id"] for artigo in pendentes],
+            ["lei_1_art_2", "lei_1_art_3"],
+        )
+        self.assertEqual(pendentes[0]["status_ingestao"], "atualizado")
+        self.assertEqual(
+            pendentes[0]["motivo_atualizacao"],
+            "Campos alterados: texto_oficial",
+        )
+        self.assertEqual(pendentes[1]["status_ingestao"], "inserido")
+        self.assertEqual(
+            pendentes[1]["motivo_atualizacao"],
+            "chunk_id ainda não existe no banco",
+        )
 
     def test_embeddings_sao_salvos_em_lotes_e_sem_pausa_real(self):
         client = Mock()
@@ -143,7 +189,12 @@ class TestIngestaoHtml(unittest.TestCase):
         ]
         banco = Mock()
         chunks = [
-            {"chunk_id": f"art-{indice}", "conteudo_embedding": f"artigo {indice}"}
+            {
+                "chunk_id": f"art-{indice}",
+                "conteudo_embedding": f"artigo {indice}",
+                "status_ingestao": "atualizado",
+                "motivo_atualizacao": "Campos alterados: texto_oficial",
+            }
             for indice in range(3)
         ]
 
@@ -159,6 +210,12 @@ class TestIngestaoHtml(unittest.TestCase):
         self.assertEqual(
             [chunk["embedding"] for chunk in chunks],
             [[0.1], [0.2], [0.3]],
+        )
+        self.assertEqual(
+            banco.table.return_value.upsert.call_args_list[0].args[0][0][
+                "motivo_atualizacao"
+            ],
+            "Campos alterados: texto_oficial",
         )
         self.assertEqual(dormir.call_args_list, [call(13), call(13)])
 

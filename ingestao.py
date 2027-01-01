@@ -215,22 +215,71 @@ def buscar_artigos_existentes(numero_lei: str) -> dict[str, dict]:
             return existentes
         inicio += tamanho_pagina
 
-def artigo_precisa_atualizar(artigo: dict, existente: dict | None) -> bool:
-    if existente is None:
-        return True
-    campos = (
+def preparar_artigos_pendentes(
+    artigos: list[dict],
+    existentes: dict[str, dict],
+) -> tuple[list[dict], int, int]:
+    campos_comparados = (
         "diploma", "numero_lei", "artigo", "areas", "hierarquia",
         "texto_oficial", "conteudo_embedding", "vigente"
     )
-    return any(artigo.get(campo) != existente.get(campo) for campo in campos)
+    pendentes = []
+    novos = 0
+    atualizados = 0
+
+    for artigo in artigos:
+        existente = existentes.get(artigo["chunk_id"])
+        if existente is None:
+            artigo["status_ingestao"] = "inserido"
+            artigo["motivo_atualizacao"] = "chunk_id ainda não existe no banco"
+            novos += 1
+        else:
+            campos_alterados = [
+                campo
+                for campo in campos_comparados
+                if artigo.get(campo) != existente.get(campo)
+            ]
+            if not campos_alterados:
+                continue
+            artigo["status_ingestao"] = "atualizado"
+            artigo["motivo_atualizacao"] = (
+                "Campos alterados: " + ", ".join(campos_alterados)
+            )
+            atualizados += 1
+
+        pendentes.append(artigo)
+
+    return pendentes, novos, atualizados
 
 def baixar_e_limpar_html(session: requests.Session, url: str) -> str:
     resp = session.get(url, timeout=60)
     resp.raise_for_status()
-    if resp.content.startswith((b"\xff\xfe", b"\xfe\xff")):
+    conteudo = resp.content
+    if conteudo.startswith((b"\xff\xfe", b"\xfe\xff")):
         resp.encoding = "utf-16"
     else:
-        resp.encoding = "windows-1252" if "iso-8859-1" in resp.text.lower() or "windows-1252" in resp.text.lower() else resp.apparent_encoding
+        cabecalho = resp.headers.get("Content-Type", "")
+        charset = re.search(r"charset\s*=\s*[\"']?([\w.-]+)", cabecalho, re.IGNORECASE)
+        if charset is None:
+            charset = re.search(
+                rb"charset\s*=\s*[\"']?([\w.-]+)",
+                conteudo[:4096],
+                re.IGNORECASE,
+            )
+        if charset:
+            valor_charset = charset.group(1)
+            resp.encoding = (
+                valor_charset.decode("ascii")
+                if isinstance(valor_charset, bytes)
+                else valor_charset
+            )
+        else:
+            try:
+                conteudo.decode("utf-8")
+            except UnicodeDecodeError:
+                resp.encoding = "windows-1252"
+            else:
+                resp.encoding = "utf-8"
     soup = BeautifulSoup(resp.text, "html.parser")
 
     for tag in soup.find_all(["strike", "del", "s"]):
@@ -447,11 +496,15 @@ if __name__ == "__main__":
             if not todos_artigos:
                 raise RuntimeError(f"Nenhum artigo foi extraído de {lei['diploma']}; ingestão interrompida.")
 
-            pendentes = [
-                art for art in todos_artigos
-                if artigo_precisa_atualizar(art, existentes.get(art["chunk_id"]))
-            ]
-            print(f"Total extraído: {len(todos_artigos)} | Já no banco: {len(existentes)} | Pendentes: {len(pendentes)}")
+            pendentes, novos, atualizados = preparar_artigos_pendentes(
+                todos_artigos,
+                existentes,
+            )
+            print(
+                f"Total extraído: {len(todos_artigos)} | Já no banco: {len(existentes)} "
+                f"| Novos: {novos} | Atualizados: {atualizados} "
+                f"| Pendentes: {len(pendentes)}"
+            )
 
             if pendentes:
                 gerar_embeddings_e_salvar(pendentes)
@@ -472,12 +525,14 @@ if __name__ == "__main__":
                 if not todas_sumulas:
                     print(f"   [Aviso] Nenhuma súmula extraída de {fonte['diploma']}; verifique o layout do portal.")
                     continue
-                pendentes = [
-                    item for item in todas_sumulas
-                    if artigo_precisa_atualizar(item, existentes.get(item["chunk_id"]))
-                ]
+                pendentes, novos, atualizados = preparar_artigos_pendentes(
+                    todas_sumulas,
+                    existentes,
+                )
                 print(
-                    f"Total extraído: {len(todas_sumulas)} | Já no banco: {len(existentes)} | Pendentes: {len(pendentes)}"
+                    f"Total extraído: {len(todas_sumulas)} | Já no banco: {len(existentes)} "
+                    f"| Novos: {novos} | Atualizados: {atualizados} "
+                    f"| Pendentes: {len(pendentes)}"
                 )
                 if pendentes:
                     gerar_embeddings_e_salvar(pendentes)

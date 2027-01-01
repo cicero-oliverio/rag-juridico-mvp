@@ -14,6 +14,8 @@ create table if not exists public.artigos_lei (
     texto_oficial text not null,
     conteudo_embedding text not null,
     vigente boolean not null default true,
+    status_ingestao text,
+    motivo_atualizacao text,
     embedding vector(768),
     fts tsvector generated always as (
         to_tsvector(
